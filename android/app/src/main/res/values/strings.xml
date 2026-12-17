@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Iron Shield</string>
+    <string name="accessibility_service_label">Iron Shield Schutz-Dienst</string>
+    <string name="accessibility_service_description">Blockiert gesperrte Apps, 18+-Webseiten und Suchbegriffe im Browser sowie unbefugtes Deinstallieren oder Beenden von Iron Shield.</string>
+    <string name="device_admin_label">Iron Shield Deinstallationsschutz</string>
+    <string name="device_admin_description">Verhindert, dass Iron Shield deinstalliert werden kann.</string>
+</resources>
