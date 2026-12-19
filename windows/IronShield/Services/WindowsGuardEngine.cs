@@ -32,6 +32,7 @@ public sealed class WindowsGuardEngine : IDisposable
     private readonly Action<BlockEvent> _onBlocked;
     private CancellationTokenSource? _cts;
     private long _lastHostsSyncTick;
+    private long _lastDnsSyncTick;
     private long _lastBlockToastTick;
 
     public WindowsGuardEngine(ShieldStateManager stateManager, Action<BlockEvent> onBlocked)
@@ -87,12 +88,17 @@ public sealed class WindowsGuardEngine : IDisposable
 
         if (!cfg.IsProtectionActive) return;
 
-        // 2. Periodically re-enforce hosts file every 5 seconds in case user/tool modified it
+        // 2. Periodically re-enforce hosts file (18+ + SafeSearch) every 5s and IPv4/IPv6 DNS + Browser policies every 15s
         var nowTick = Environment.TickCount64;
         if (cfg.IsHostsDnsFilterEnabled && nowTick - _lastHostsSyncTick > 5000)
         {
             _lastHostsSyncTick = nowTick;
-            HostsAndDnsGuard.ApplyHostsBlock(cfg.CustomDomains);
+            HostsAndDnsGuard.ApplyHostsBlock(cfg.CustomDomains, cfg.IsSafeSearchEnabled);
+        }
+        if (cfg.IsHostsDnsFilterEnabled && nowTick - _lastDnsSyncTick > 15000)
+        {
+            _lastDnsSyncTick = nowTick;
+            HostsAndDnsGuard.EnsureDnsEnforced(cfg.DnsProvider, cfg.IsSafeSearchEnabled);
         }
 
         // 3. Extra App Blocker (terminate blocked .exe processes)

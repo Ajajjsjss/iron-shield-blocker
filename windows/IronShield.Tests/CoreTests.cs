@@ -45,6 +45,11 @@ public class CoreTests
             var mgr = new ShieldStateManager(tmpFile);
             Assert.False(mgr.SetTamperProtectionEnabled(false));
             Assert.True(mgr.Snapshot().IsTamperProtectionEnabled);
+
+            Assert.True(mgr.Snapshot().IsSafeSearchEnabled);
+            mgr.ActivateProtection();
+            Assert.False(mgr.SetSafeSearchEnabled(false));
+            Assert.True(mgr.Snapshot().IsSafeSearchEnabled);
         }
         finally
         {

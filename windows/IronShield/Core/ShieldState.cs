@@ -19,6 +19,7 @@ public sealed class ShieldConfigData
     public long HardcoreTickAnchorMs { get; set; }
 
     public bool IsHostsDnsFilterEnabled { get; set; } = true;
+    public bool IsSafeSearchEnabled { get; set; } = true;
     public bool IsBrowserTitleFilterEnabled { get; set; } = true;
     public bool IsBlockIncognitoEnabled { get; set; }
     public bool IsTamperProtectionEnabled { get; set; } = true;
@@ -68,6 +69,7 @@ public sealed class ShieldStateManager
                 HardcoreRemainingAnchorMs = _data.HardcoreRemainingAnchorMs,
                 HardcoreTickAnchorMs = _data.HardcoreTickAnchorMs,
                 IsHostsDnsFilterEnabled = _data.IsHostsDnsFilterEnabled,
+                IsSafeSearchEnabled = _data.IsSafeSearchEnabled,
                 IsBrowserTitleFilterEnabled = _data.IsBrowserTitleFilterEnabled,
                 IsBlockIncognitoEnabled = _data.IsBlockIncognitoEnabled,
                 IsTamperProtectionEnabled = _data.IsTamperProtectionEnabled,
@@ -241,6 +243,17 @@ public sealed class ShieldStateManager
         {
             if (!enabled && _data.IsProtectionActive && !IsTemporarilyUnlocked) return false;
             _data.IsHostsDnsFilterEnabled = enabled;
+            SaveInternal();
+            return true;
+        }
+    }
+
+    public bool SetSafeSearchEnabled(bool enabled)
+    {
+        lock (_lock)
+        {
+            if (!enabled && _data.IsProtectionActive && !IsTemporarilyUnlocked) return false;
+            _data.IsSafeSearchEnabled = enabled;
             SaveInternal();
             return true;
         }

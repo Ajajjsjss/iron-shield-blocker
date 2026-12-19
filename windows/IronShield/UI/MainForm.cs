@@ -37,6 +37,7 @@ public sealed class MainForm : Form
 
     // Filter controls
     private CheckBox _chkHostsDns = null!;
+    private CheckBox _chkSafeSearch = null!;
     private CheckBox _chkBrowser = null!;
     private CheckBox _chkIncognito = null!;
     private CheckBox _chkTamper = null!;
@@ -151,8 +152,8 @@ public sealed class MainForm : Form
         {
             Task.Run(() =>
             {
-                HostsAndDnsGuard.ApplyHostsBlock(initialCfg.CustomDomains);
-                HostsAndDnsGuard.ApplyFamilyDns(initialCfg.DnsProvider);
+                HostsAndDnsGuard.ApplyHostsBlock(initialCfg.CustomDomains, initialCfg.IsSafeSearchEnabled);
+                HostsAndDnsGuard.ApplyFamilyDns(initialCfg.DnsProvider, initialCfg.IsSafeSearchEnabled);
             });
         }
         _guard.Start();
@@ -529,7 +530,7 @@ public sealed class MainForm : Form
             Size = new Size(600, 24)
         };
 
-        _chkHostsDns = CreateToggleCheck("Systemweiter 18+-Hosts- & DNS-Filter", 70, val =>
+        _chkHostsDns = CreateToggleCheck("Systemweiter 18+-Hosts- & DNS-Filter (IPv4 + IPv6)", 66, val =>
         {
             if (!_state.SetHostsDnsFilterEnabled(val))
             {
@@ -544,8 +545,11 @@ public sealed class MainForm : Form
             else if (val && _state.Snapshot().IsProtectionActive)
             {
                 var cfg = _state.Snapshot();
-                HostsAndDnsGuard.ApplyHostsBlock(cfg.CustomDomains);
-                HostsAndDnsGuard.ApplyFamilyDns(cfg.DnsProvider);
+                Task.Run(() =>
+                {
+                    HostsAndDnsGuard.ApplyHostsBlock(cfg.CustomDomains, cfg.IsSafeSearchEnabled);
+                    HostsAndDnsGuard.ApplyFamilyDns(cfg.DnsProvider, cfg.IsSafeSearchEnabled);
+                });
             }
             else if (!val)
             {
@@ -554,19 +558,52 @@ public sealed class MainForm : Form
             }
         });
 
-        _chkBrowser = CreateToggleCheck("Browser-Fenster & Suchbegriffs-Blocker (schließt Tab sofort)", 104, val =>
+        _chkSafeSearch = CreateToggleCheck("SafeSearch erzwingen (Google, Bing, DuckDuckGo & YouTube)", 96, val =>
+        {
+            if (!_state.SetSafeSearchEnabled(val))
+            {
+                PromptHoldToUnlock("SafeSearch deaktivieren", () =>
+                {
+                    _state.SetSafeSearchEnabled(false);
+                    var cfg = _state.Snapshot();
+                    if (cfg.IsProtectionActive && cfg.IsHostsDnsFilterEnabled)
+                    {
+                        Task.Run(() =>
+                        {
+                            HostsAndDnsGuard.ApplyHostsBlock(cfg.CustomDomains, false);
+                            HostsAndDnsGuard.ApplyBrowserPolicies(false);
+                        });
+                    }
+                    RefreshAllUi();
+                });
+            }
+            else
+            {
+                var cfg = _state.Snapshot();
+                if (cfg.IsProtectionActive && cfg.IsHostsDnsFilterEnabled)
+                {
+                    Task.Run(() =>
+                    {
+                        HostsAndDnsGuard.ApplyHostsBlock(cfg.CustomDomains, val);
+                        HostsAndDnsGuard.ApplyBrowserPolicies(val);
+                    });
+                }
+            }
+        });
+
+        _chkBrowser = CreateToggleCheck("Browser-Fenster & Suchbegriffs-Blocker (schließt Tab sofort)", 126, val =>
         {
             if (!_state.SetBrowserTitleFilterEnabled(val))
                 PromptHoldToUnlock("Browser-Filter deaktivieren", () => { _state.SetBrowserTitleFilterEnabled(false); RefreshAllUi(); });
         });
 
-        _chkIncognito = CreateToggleCheck("Inkognito- / InPrivate-Fenster blockieren", 138, val =>
+        _chkIncognito = CreateToggleCheck("Inkognito- / InPrivate-Fenster blockieren", 156, val =>
         {
             if (!_state.SetBlockIncognitoEnabled(val))
                 PromptHoldToUnlock("Inkognito-Blocker deaktivieren", () => { _state.SetBlockIncognitoEnabled(false); RefreshAllUi(); });
         });
 
-        _chkTamper = CreateToggleCheck("Dauerhafter Deinstallations- & Manipulationsschutz (immer aktiv)", 172, val =>
+        _chkTamper = CreateToggleCheck("Dauerhafter Deinstallations- & Manipulationsschutz (immer aktiv)", 186, val =>
         {
             if (!_state.SetTamperProtectionEnabled(val))
                 PromptHoldToUnlock("Deinstallationsschutz deaktivieren", () => { _state.SetTamperProtectionEnabled(false); RefreshAllUi(); });
@@ -577,7 +614,7 @@ public sealed class MainForm : Form
             Text = "Upstream 18+-DNS-Server:",
             ForeColor = ShieldPalette.TextMuted,
             Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-            Location = new Point(0, 214),
+            Location = new Point(0, 224),
             Size = new Size(240, 24)
         };
         _dnsCombo = new ComboBox
@@ -585,17 +622,18 @@ public sealed class MainForm : Form
             DropDownStyle = ComboBoxStyle.DropDownList,
             BackColor = ShieldPalette.Surface,
             ForeColor = ShieldPalette.TextPrimary,
-            Location = new Point(250, 212),
+            Location = new Point(250, 222),
             Size = new Size(350, 28)
         };
-        _dnsCombo.Items.AddRange(["Cloudflare Family (1.1.1.3)", "CleanBrowsing Adult (185.228.168.168)", "AdGuard Family (94.140.14.15)"]);
+        _dnsCombo.Items.AddRange(["Cloudflare Family (1.1.1.3 + IPv6)", "CleanBrowsing Adult (185.228.168.168 + IPv6)", "AdGuard Family (94.140.14.15 + IPv6)"]);
         _dnsCombo.SelectedIndexChanged += (_, _) =>
         {
             if (_suppressCheckEvents) return;
             var opt = (DnsProviderOption)_dnsCombo.SelectedIndex;
             _state.SetDnsProvider(opt);
-            if (_state.Snapshot().IsProtectionActive && _state.Snapshot().IsHostsDnsFilterEnabled)
-                Task.Run(() => HostsAndDnsGuard.ApplyFamilyDns(opt));
+            var cfg = _state.Snapshot();
+            if (cfg.IsProtectionActive && cfg.IsHostsDnsFilterEnabled)
+                Task.Run(() => HostsAndDnsGuard.ApplyFamilyDns(opt, cfg.IsSafeSearchEnabled));
         };
 
         // Custom Domains
@@ -604,7 +642,7 @@ public sealed class MainForm : Form
             PlaceholderText = "Eigene Domain sperren (z. B. beispiel.com)",
             BackColor = ShieldPalette.Surface,
             ForeColor = ShieldPalette.TextPrimary,
-            Location = new Point(0, 256),
+            Location = new Point(0, 266),
             Size = new Size(210, 28)
         };
         var addDomBtn = new Button
@@ -613,7 +651,7 @@ public sealed class MainForm : Form
             BackColor = ShieldPalette.Crimson,
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat,
-            Location = new Point(216, 255),
+            Location = new Point(216, 265),
             Size = new Size(36, 28)
         };
         addDomBtn.FlatAppearance.BorderSize = 0;
@@ -629,7 +667,7 @@ public sealed class MainForm : Form
             BackColor = ShieldPalette.SurfaceElevated,
             ForeColor = ShieldPalette.Amber,
             FlatStyle = FlatStyle.Flat,
-            Location = new Point(256, 255),
+            Location = new Point(256, 265),
             Size = new Size(36, 28)
         };
         remDomBtn.FlatAppearance.BorderSize = 0;
@@ -644,8 +682,8 @@ public sealed class MainForm : Form
         {
             BackColor = ShieldPalette.Surface,
             ForeColor = ShieldPalette.TextPrimary,
-            Location = new Point(0, 292),
-            Size = new Size(292, 240)
+            Location = new Point(0, 302),
+            Size = new Size(292, 230)
         };
 
         // Custom Keywords
@@ -654,7 +692,7 @@ public sealed class MainForm : Form
             PlaceholderText = "Eigenes Keyword (min. 3 Zeichen)",
             BackColor = ShieldPalette.Surface,
             ForeColor = ShieldPalette.TextPrimary,
-            Location = new Point(308, 256),
+            Location = new Point(308, 266),
             Size = new Size(210, 28)
         };
         var addKwBtn = new Button
@@ -663,7 +701,7 @@ public sealed class MainForm : Form
             BackColor = ShieldPalette.Crimson,
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat,
-            Location = new Point(524, 255),
+            Location = new Point(524, 265),
             Size = new Size(36, 28)
         };
         addKwBtn.FlatAppearance.BorderSize = 0;
@@ -679,7 +717,7 @@ public sealed class MainForm : Form
             BackColor = ShieldPalette.SurfaceElevated,
             ForeColor = ShieldPalette.Amber,
             FlatStyle = FlatStyle.Flat,
-            Location = new Point(564, 255),
+            Location = new Point(564, 265),
             Size = new Size(36, 28)
         };
         remKwBtn.FlatAppearance.BorderSize = 0;
@@ -694,12 +732,12 @@ public sealed class MainForm : Form
         {
             BackColor = ShieldPalette.Surface,
             ForeColor = ShieldPalette.TextPrimary,
-            Location = new Point(308, 292),
-            Size = new Size(292, 240)
+            Location = new Point(308, 302),
+            Size = new Size(292, 230)
         };
 
         panel.Controls.AddRange([
-            title, sub, _chkHostsDns, _chkBrowser, _chkIncognito, _chkTamper,
+            title, sub, _chkHostsDns, _chkSafeSearch, _chkBrowser, _chkIncognito, _chkTamper,
             dnsLbl, _dnsCombo,
             _domainInput, addDomBtn, remDomBtn, _customDomainsList,
             _keywordInput, addKwBtn, remKwBtn, _customKeywordsList
@@ -871,8 +909,8 @@ public sealed class MainForm : Form
         {
             Task.Run(() =>
             {
-                HostsAndDnsGuard.ApplyHostsBlock(cfg.CustomDomains);
-                HostsAndDnsGuard.ApplyFamilyDns(cfg.DnsProvider);
+                HostsAndDnsGuard.ApplyHostsBlock(cfg.CustomDomains, cfg.IsSafeSearchEnabled);
+                HostsAndDnsGuard.ApplyFamilyDns(cfg.DnsProvider, cfg.IsSafeSearchEnabled);
             });
         }
         RefreshAllUi();
@@ -941,6 +979,7 @@ public sealed class MainForm : Form
         else if (_activeTab == 2)
         {
             _chkHostsDns.Checked = cfg.IsHostsDnsFilterEnabled;
+            _chkSafeSearch.Checked = cfg.IsSafeSearchEnabled;
             _chkBrowser.Checked = cfg.IsBrowserTitleFilterEnabled;
             _chkIncognito.Checked = cfg.IsBlockIncognitoEnabled;
             _chkTamper.Checked = cfg.IsTamperProtectionEnabled;

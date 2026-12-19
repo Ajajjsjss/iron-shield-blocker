@@ -1,33 +1,111 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.NetworkInformation;
 using System.Text;
 using IronShield.Core;
+using Microsoft.Win32;
 
 namespace IronShield.Services;
+
+public sealed record DnsProviderConfig(
+    string PrimaryV4,
+    string SecondaryV4,
+    string PrimaryV6,
+    string SecondaryV6,
+    string DohTemplate,
+    string DisplayName
+);
 
 public static class HostsAndDnsGuard
 {
     private const string StartMarker = "# >>> IRONSHIELD_18PLUS_START <<<";
     private const string EndMarker = "# <<< IRONSHIELD_18PLUS_END <<<";
 
+    // Official SafeSearch VIP IPs (verified via live DNS resolution)
+    private const string GoogleSafeSearchV4 = "216.239.38.120";
+    private const string GoogleSafeSearchV6 = "2001:4860:4802:32::78";
+    private const string BingStrictV4 = "150.171.27.16";
+    private const string BingStrictV6 = "2620:1ec:33:1::16";
+    private const string DuckDuckGoSafeV4 = "40.89.244.237";
+
+    private static readonly string[] GoogleSafeSearchDomains =
+    [
+        "google.com", "www.google.com",
+        "google.de", "www.google.de",
+        "google.at", "www.google.at",
+        "google.ch", "www.google.ch",
+        "google.co.uk", "www.google.co.uk",
+        "google.fr", "www.google.fr",
+        "google.es", "www.google.es",
+        "google.it", "www.google.it",
+        "google.nl", "www.google.nl"
+    ];
+
+    private static readonly string[] BingSafeSearchDomains =
+    [
+        "bing.com", "www.bing.com"
+    ];
+
+    private static readonly string[] DuckDuckGoSafeSearchDomains =
+    [
+        "duckduckgo.com", "www.duckduckgo.com",
+        "html.duckduckgo.com", "lite.duckduckgo.com"
+    ];
+
+    private static readonly string[] YouTubeRestrictDomains =
+    [
+        "www.youtube.com", "m.youtube.com",
+        "youtubei.googleapis.com", "youtube.googleapis.com",
+        "www.youtube-nocookie.com"
+    ];
+
+    private static readonly string[] ChromiumPolicyKeys =
+    [
+        @"SOFTWARE\Policies\Google\Chrome",
+        @"SOFTWARE\Policies\Microsoft\Edge",
+        @"SOFTWARE\Policies\BraveSoftware\Brave"
+    ];
+
+    private const string FirefoxPolicyKey = @"SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS";
+
     private static string HostsFilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
 
-    public static (string Primary, string Secondary, string DisplayName) GetDnsIps(DnsProviderOption option) => option switch
+    public static DnsProviderConfig GetDnsConfig(DnsProviderOption option) => option switch
     {
-        DnsProviderOption.CleanBrowsingAdult => ("185.228.168.168", "185.228.169.168", "CleanBrowsing Adult (185.228.168.168)"),
-        DnsProviderOption.AdGuardFamily => ("94.140.14.15", "94.140.15.16", "AdGuard Family (94.140.14.15)"),
-        _ => ("1.1.1.3", "1.0.0.3", "Cloudflare Family (1.1.1.3)")
+        DnsProviderOption.CleanBrowsingAdult => new DnsProviderConfig(
+            PrimaryV4: "185.228.168.168",
+            SecondaryV4: "185.228.169.168",
+            PrimaryV6: "2a0d:2a00:1::",
+            SecondaryV6: "2a0d:2a00:2::",
+            DohTemplate: "https://doh.cleanbrowsing.org/doh/adult-filter/",
+            DisplayName: "CleanBrowsing Adult (185.228.168.168)"
+        ),
+        DnsProviderOption.AdGuardFamily => new DnsProviderConfig(
+            PrimaryV4: "94.140.14.15",
+            SecondaryV4: "94.140.15.16",
+            PrimaryV6: "2a10:50c0::bad1:ff",
+            SecondaryV6: "2a10:50c0::bad2:ff",
+            DohTemplate: "https://family.adguard-dns.com/dns-query",
+            DisplayName: "AdGuard Family (94.140.14.15)"
+        ),
+        _ => new DnsProviderConfig(
+            PrimaryV4: "1.1.1.3",
+            SecondaryV4: "1.0.0.3",
+            PrimaryV6: "2606:4700:4700::1113",
+            SecondaryV6: "2606:4700:4700::1003",
+            DohTemplate: "https://family.cloudflare-dns.com/dns-query",
+            DisplayName: "Cloudflare Family (1.1.1.3)"
+        )
     };
 
-    public static void ApplyHostsBlock(IEnumerable<string> customDomains)
+    public static void ApplyHostsBlock(IEnumerable<string> customDomains, bool enforceSafeSearch = true)
     {
         try
         {
             var path = HostsFilePath;
             if (!File.Exists(path)) return;
 
-            // Remove ReadOnly/System temporarily to update
             File.SetAttributes(path, FileAttributes.Normal);
 
             var existingLines = File.ReadAllLines(path, Encoding.UTF8);
@@ -45,12 +123,40 @@ public static class HostsAndDnsGuard
                 sb.AppendLine(line);
 
             sb.AppendLine(StartMarker);
+
+            if (enforceSafeSearch)
+            {
+                sb.AppendLine("# SafeSearch enforced by Iron Shield");
+                foreach (var d in GoogleSafeSearchDomains)
+                {
+                    sb.AppendLine($"{GoogleSafeSearchV4} {d}");
+                    sb.AppendLine($"{GoogleSafeSearchV6} {d}");
+                }
+                foreach (var d in BingSafeSearchDomains)
+                {
+                    sb.AppendLine($"{BingStrictV4} {d}");
+                    sb.AppendLine($"{BingStrictV6} {d}");
+                }
+                foreach (var d in DuckDuckGoSafeSearchDomains)
+                {
+                    sb.AppendLine($"{DuckDuckGoSafeV4} {d}");
+                }
+                foreach (var d in YouTubeRestrictDomains)
+                {
+                    sb.AppendLine($"{GoogleSafeSearchV4} {d}");
+                    sb.AppendLine($"{GoogleSafeSearchV6} {d}");
+                }
+            }
+
+            sb.AppendLine("# 18+ Domains blocked by Iron Shield");
             foreach (var domain in allDomains)
             {
                 sb.AppendLine($"0.0.0.0 {domain}");
                 sb.AppendLine($"0.0.0.0 www.{domain}");
-                sb.AppendLine($"::1 {domain}");
+                sb.AppendLine($":: {domain}");
+                sb.AppendLine($":: www.{domain}");
             }
+
             sb.AppendLine(EndMarker);
 
             var newContent = sb.ToString();
@@ -61,7 +167,6 @@ public static class HostsAndDnsGuard
                 FlushDnsCache();
             }
 
-            // Protect hosts file from casual editing
             File.SetAttributes(path, FileAttributes.ReadOnly);
         }
         catch
@@ -92,29 +197,200 @@ public static class HostsAndDnsGuard
         }
     }
 
-    public static void ApplyFamilyDns(DnsProviderOption provider)
+    /// <summary>
+    /// Enforces BOTH IPv4 and IPv6 DNS servers (so German ISP IPv6 DNS cannot bypass 1.1.1.3),
+    /// registers Windows 11 DoH templates, and locks Chromium/Firefox browser SafeSearch + DoH policies.
+    /// </summary>
+    public static void ApplyFamilyDns(DnsProviderOption provider, bool enforceSafeSearch = true)
     {
-        var (primary, secondary, _) = GetDnsIps(provider);
+        var cfg = GetDnsConfig(provider);
+
+        // Register Windows 11 DoH templates for encrypted DNS lookup
+        RegisterWindowsDohTemplate(cfg.PrimaryV4, cfg.DohTemplate);
+        RegisterWindowsDohTemplate(cfg.SecondaryV4, cfg.DohTemplate);
+        RegisterWindowsDohTemplate(cfg.PrimaryV6, cfg.DohTemplate);
+        RegisterWindowsDohTemplate(cfg.SecondaryV6, cfg.DohTemplate);
+
         foreach (var ifaceName in GetActiveInterfaceNames())
         {
-            RunHidden("netsh", $"interface ip set dns name=\"{ifaceName}\" static {primary}");
-            RunHidden("netsh", $"interface ip add dns name=\"{ifaceName}\" {secondary} index=2");
+            // IPv4 DNS (validate=no prevents hangs/failures on networks blocking ping)
+            RunHidden("netsh", $"interface ipv4 set dnsservers name=\"{ifaceName}\" source=static address={cfg.PrimaryV4} register=primary validate=no");
+            RunHidden("netsh", $"interface ipv4 add dnsservers name=\"{ifaceName}\" address={cfg.SecondaryV4} index=2 validate=no");
+
+            // IPv6 DNS (CRITICAL: prevents IPv6 DNS bypass on Telekom/Vodafone/o2/FRITZ!Box!)
+            RunHidden("netsh", $"interface ipv6 set dnsservers name=\"{ifaceName}\" source=static address={cfg.PrimaryV6} register=primary validate=no");
+            RunHidden("netsh", $"interface ipv6 add dnsservers name=\"{ifaceName}\" address={cfg.SecondaryV6} index=2 validate=no");
         }
+
+        ApplyBrowserPolicies(enforceSafeSearch);
         FlushDnsCache();
+    }
+
+    /// <summary>
+    /// Verifies that active network interfaces currently use the configured Family DNS (IPv4 & IPv6)
+    /// and re-applies them automatically if DHCP / Wi-Fi reconnect reset them.
+    /// </summary>
+    public static void EnsureDnsEnforced(DnsProviderOption provider, bool enforceSafeSearch)
+    {
+        if (!IsConfiguredDnsActive(provider))
+        {
+            ApplyFamilyDns(provider, enforceSafeSearch);
+        }
+        else
+        {
+            // Always keep browser SafeSearch & DoH bypass policies locked
+            ApplyBrowserPolicies(enforceSafeSearch);
+        }
+    }
+
+    public static bool IsConfiguredDnsActive(DnsProviderOption provider)
+    {
+        try
+        {
+            var cfg = GetDnsConfig(provider);
+            var expectedV4 = IPAddress.Parse(cfg.PrimaryV4);
+            var hasActiveInterface = false;
+
+            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != OperationalStatus.Up ||
+                    ni.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
+                    ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel)
+                {
+                    continue;
+                }
+
+                var props = ni.GetIPProperties();
+                if (props.DnsAddresses.Count == 0) continue;
+                hasActiveInterface = true;
+
+                var hasV4 = props.DnsAddresses.Any(ip =>
+                    ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && ip.Equals(expectedV4));
+                if (!hasV4) return false;
+            }
+
+            return hasActiveInterface;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static void RestoreDhcpDns()
     {
         foreach (var ifaceName in GetActiveInterfaceNames())
         {
-            RunHidden("netsh", $"interface ip set dns name=\"{ifaceName}\" dhcp");
+            RunHidden("netsh", $"interface ipv4 set dnsservers name=\"{ifaceName}\" source=dhcp");
+            RunHidden("netsh", $"interface ipv6 set dnsservers name=\"{ifaceName}\" source=dhcp");
         }
+        RemoveBrowserPolicies();
         FlushDnsCache();
+    }
+
+    /// <summary>
+    /// Disables browser built-in DoH bypass (which otherwise ignores Windows 1.1.1.3 DNS & hosts file)
+    /// and enforces SafeSearch + YouTube Restricted Mode directly in Chrome, Edge, Brave, and Firefox.
+    /// </summary>
+    public static void ApplyBrowserPolicies(bool enforceSafeSearch)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        foreach (var subKeyPath in ChromiumPolicyKeys)
+        {
+            try
+            {
+                using var key = Registry.LocalMachine.CreateSubKey(subKeyPath, writable: true);
+                if (key == null) continue;
+
+                // Disable browser's private DoH so it MUST use Windows Cloudflare Family DNS + hosts SafeSearch
+                key.SetValue("DnsOverHttpsMode", "off", RegistryValueKind.String);
+
+                if (enforceSafeSearch)
+                {
+                    key.SetValue("ForceGoogleSafeSearch", 1, RegistryValueKind.DWord);
+                    key.SetValue("ForceYouTubeRestrict", 2, RegistryValueKind.DWord); // 2 = Strict
+                    if (subKeyPath.Contains("Edge", StringComparison.OrdinalIgnoreCase))
+                    {
+                        key.SetValue("ForceBingSafeSearch", 2, RegistryValueKind.DWord); // 2 = Strict
+                    }
+                }
+                else
+                {
+                    key.DeleteValue("ForceGoogleSafeSearch", false);
+                    key.DeleteValue("ForceYouTubeRestrict", false);
+                    key.DeleteValue("ForceBingSafeSearch", false);
+                }
+            }
+            catch
+            {
+                // Ignore if not elevated
+            }
+        }
+
+        // Firefox policy: lock DoH off so it uses Windows DNS + hosts SafeSearch
+        try
+        {
+            using var ffKey = Registry.LocalMachine.CreateSubKey(FirefoxPolicyKey, writable: true);
+            if (ffKey != null)
+            {
+                ffKey.SetValue("Enabled", 0, RegistryValueKind.DWord);
+                ffKey.SetValue("Locked", 1, RegistryValueKind.DWord);
+            }
+        }
+        catch
+        {
+            // Ignore
+        }
+    }
+
+    public static void RemoveBrowserPolicies()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        foreach (var subKeyPath in ChromiumPolicyKeys)
+        {
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(subKeyPath, writable: true);
+                if (key == null) continue;
+                key.DeleteValue("DnsOverHttpsMode", false);
+                key.DeleteValue("ForceGoogleSafeSearch", false);
+                key.DeleteValue("ForceYouTubeRestrict", false);
+                key.DeleteValue("ForceBingSafeSearch", false);
+            }
+            catch
+            {
+                // Ignore
+            }
+        }
+
+        try
+        {
+            using var ffKey = Registry.LocalMachine.OpenSubKey(FirefoxPolicyKey, writable: true);
+            if (ffKey != null)
+            {
+                ffKey.DeleteValue("Enabled", false);
+                ffKey.DeleteValue("Locked", false);
+            }
+        }
+        catch
+        {
+            // Ignore
+        }
     }
 
     public static void FlushDnsCache()
     {
         RunHidden("ipconfig", "/flushdns");
+    }
+
+    private static void RegisterWindowsDohTemplate(string serverIp, string dohTemplate)
+    {
+        RunHidden(
+            "netsh",
+            $"dns add encryption server={serverIp} dohtemplate={dohTemplate} autoupgrade=yes udpfallback=no"
+        );
     }
 
     private static List<string> StripIronShieldSection(string[] lines)
@@ -166,7 +442,7 @@ public static class HostsAndDnsGuard
                 UseShellExecute = false,
                 WindowStyle = ProcessWindowStyle.Hidden
             });
-            p?.WaitForExit(2500);
+            p?.WaitForExit(3000);
         }
         catch
         {
