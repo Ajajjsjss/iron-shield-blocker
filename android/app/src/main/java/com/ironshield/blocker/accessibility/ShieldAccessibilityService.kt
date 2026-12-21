@@ -8,21 +8,34 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.ironshield.blocker.blocker.BlocklistEngine
 import com.ironshield.blocker.data.ShieldPreferences
+import com.ironshield.blocker.service.ShieldWatchdogService
 import com.ironshield.blocker.ui.BlockedOverlayActivity
+import com.ironshield.blocker.vpn.ShieldVpnService
+import android.net.VpnService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * Core Accessibility Service handling:
  * 1. Extra App Blocker (blocks user-selected apps instantly)
  * 2. Browser URL, Search Query, Keyword & Optional Incognito Blocker
  * 3. Anti-Tamper & Uninstall Guard (blocks Force Stop, Uninstall, Clear Data,
- *    Accessibility/Device Admin/VPN tampering, and Date/Time cheating in Hardcore Mode)
+ *    Accessibility/Device Admin/VPN tampering, Date/Time cheating in Hardcore Mode,
+ *    AND Recents -> "Aktive Apps" / FGS Task Manager stop dialog)
+ * 4. Unkillable Service Guardian (immediately restarts VPN & Watchdog if stopped)
  */
 class ShieldAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "ShieldAccessibility"
-        private const val BLOCK_COOLDOWN_MS = 750L
-        private const val MAX_TRAVERSAL_NODES = 110
+        private const val BLOCK_COOLDOWN_MS = 650L
+        private const val GUARDIAN_INTERVAL_MS = 2500L
+        private const val MAX_TRAVERSAL_NODES = 120
 
         @Volatile
         var isRunning: Boolean = false
@@ -69,6 +82,20 @@ class ShieldAccessibilityService : AccessibilityService() {
             "com.android.vending"
         )
 
+        // Hosts of the Recents -> "Aktive Apps" / Foreground Service Task Manager overlay
+        private val ACTIVE_APPS_WATCH_PACKAGES = setOf(
+            "com.android.systemui",
+            "com.sec.android.app.launcher",
+            "com.miui.home",
+            "com.android.launcher3",
+            "com.google.android.apps.nexuslauncher",
+            "com.oplus.launcher",
+            "com.oneplus.launcher",
+            "com.huawei.android.launcher",
+            "com.motorola.launcher3",
+            "com.nothing.launcher"
+        )
+
         private val URL_VIEW_ID_HINTS = listOf(
             "url_bar",
             "location_bar",
@@ -86,7 +113,19 @@ class ShieldAccessibilityService : AccessibilityService() {
             "deaktivieren", "disable", "entfernen", "remove",
             "trennen", "disconnect", "vpn-profil löschen", "forget vpn",
             "bedienungshilfen", "eingabehilfe", "accessibility",
-            "geräteadministrator", "geräte-admin", "device admin"
+            "geräteadministrator", "geräte-admin", "device admin",
+            "anhalten", "stopp", "stop"
+        )
+
+        private val FGS_HEADER_KEYWORDS = listOf(
+            "aktive apps", "active apps",
+            "im hintergrund aktiv", "im hintergrund ausgeführt",
+            "running in background", "active in background",
+            "apps im hintergrund", "background apps"
+        )
+
+        private val FGS_STOP_KEYWORDS = listOf(
+            "stopp", "stop", "anhalten", "beenden", "close", "end"
         )
 
         private val TIME_SETTINGS_KEYWORDS = listOf(
@@ -98,21 +137,61 @@ class ShieldAccessibilityService : AccessibilityService() {
 
     private lateinit var prefs: ShieldPreferences
     private var lastBlockTriggeredElapsedMs: Long = 0L
+    private var lastGuardianCheckElapsedMs: Long = 0L
+    private var guardianScope: CoroutineScope? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         prefs = ShieldPreferences.getInstance(this)
         isRunning = true
-        Log.i(TAG, "IronShield Accessibility Service connected")
+        startServiceGuardianLoop()
+        Log.i(TAG, "Iron Shield Accessibility Service connected")
     }
 
     override fun onDestroy() {
         isRunning = false
+        guardianScope?.cancel()
+        guardianScope = null
         super.onDestroy()
     }
 
     override fun onInterrupt() {
         Log.w(TAG, "Accessibility Service interrupted")
+    }
+
+    private fun startServiceGuardianLoop() {
+        if (guardianScope != null) return
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        guardianScope = scope
+        scope.launch {
+            while (isActive) {
+                ensureCoreServicesRunning()
+                delay(GUARDIAN_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun ensureCoreServicesRunning() {
+        val state = prefs.refreshState()
+        if (!state.isProtectionActive || state.isTemporarilyUnlocked) return
+
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastGuardianCheckElapsedMs < 1500L) return
+        lastGuardianCheckElapsedMs = now
+
+        try {
+            if (!ShieldWatchdogService.isRunning) {
+                ShieldWatchdogService.start(this)
+            }
+            if (state.isVpnFilterEnabled &&
+                !state.isVpnRunning &&
+                VpnService.prepare(this) == null
+            ) {
+                ShieldVpnService.start(this)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Guardian restart failed: ${e.message}")
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -161,6 +240,61 @@ class ShieldAccessibilityService : AccessibilityService() {
                 blockIncognito = state.isBlockIncognitoEnabled
             )
         }
+    }
+
+    /**
+     * Detects Android 13-15 Recents -> "Aktive Apps" / Foreground Service Task Manager dialog
+     * (Samsung One UI, Pixel, Xiaomi, OnePlus, etc.) and closes it immediately so Iron Shield
+     * cannot be stopped via the Stop button.
+     */
+    private fun checkActiveAppsTaskManager(pkg: String, activeRoot: AccessibilityNodeInfo?): Boolean {
+        val candidateRoots = mutableListOf<AccessibilityNodeInfo>()
+        if (activeRoot != null) candidateRoots.add(activeRoot)
+        try {
+            for (win in windows) {
+                val wRoot = win.root ?: continue
+                val wPkg = wRoot.packageName?.toString()
+                if (wPkg != null && wPkg != packageName &&
+                    (wPkg in ACTIVE_APPS_WATCH_PACKAGES || wPkg in TAMPER_WATCH_PACKAGES)
+                ) {
+                    candidateRoots.add(wRoot)
+                }
+            }
+        } catch (_: Exception) {
+            // Ignore window list errors on restricted builds
+        }
+
+        for (candidate in candidateRoots) {
+            val texts = collectWindowTexts(candidate, MAX_TRAVERSAL_NODES)
+            if (texts.isEmpty()) continue
+            val combined = texts.joinToString(" | ").lowercase()
+
+            val referencesIronShield = combined.contains("iron shield") ||
+                combined.contains("ironshield") ||
+                combined.contains(packageName.lowercase())
+
+            val hasFgsHeader = FGS_HEADER_KEYWORDS.any { combined.contains(it) }
+            val hasStopButton = FGS_STOP_KEYWORDS.any { stopWord ->
+                texts.any { it.trim().equals(stopWord, ignoreCase = true) ||
+                    it.lowercase().contains("stopp") ||
+                    it.lowercase().contains("anhalten")
+                }
+            }
+
+            // Trigger ONLY when the actual "Aktive Apps" / FGS manager dialog is open
+            // (so normal Recents app-switching still works smoothly!)
+            if ((hasFgsHeader && hasStopButton) || (referencesIronShield && hasStopButton && pkg in ACTIVE_APPS_WATCH_PACKAGES)) {
+                triggerBlock(
+                    title = "Aktive Apps blockiert",
+                    subtitle = "Iron Shield darf nicht über „Aktive Apps“ angehalten werden.",
+                    detail = "Um Iron Shield auszuschalten, öffne die App und halte den Ausschalt-Knopf ununterbrochen gedrückt.",
+                    loggedItem = "Aktive-Apps-Stopp blockiert ($pkg)",
+                    pressBackFirst = true
+                )
+                return true
+            }
+        }
+        return false
     }
 
     private fun checkTamperAttempt(

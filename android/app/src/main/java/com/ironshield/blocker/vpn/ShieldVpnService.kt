@@ -71,6 +71,7 @@ class ShieldVpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     private var serviceScope: CoroutineScope? = null
     private val writeLock = Any()
+    private var cleanStopRequested: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
@@ -82,6 +83,7 @@ class ShieldVpnService : VpnService() {
         when (intent?.action) {
             ACTION_STOP -> {
                 if (!prefs.isProtectionActive() || prefs.isTemporarilyUnlocked()) {
+                    cleanStopRequested = true
                     teardownVpn()
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
@@ -89,10 +91,12 @@ class ShieldVpnService : VpnService() {
                 }
             }
             else -> {
+                cleanStopRequested = false
                 startForeground(NOTIFICATION_ID, buildNotification())
                 if (prefs.isProtectionActive() && prefs.state.value.isVpnFilterEnabled) {
                     establishVpnIfNeeded()
                 } else {
+                    cleanStopRequested = true
                     teardownVpn()
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
@@ -103,6 +107,20 @@ class ShieldVpnService : VpnService() {
         return START_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (prefs.isProtectionActive() &&
+            prefs.state.value.isVpnFilterEnabled &&
+            !prefs.isTemporarilyUnlocked() &&
+            prepare(this) == null
+        ) {
+            try {
+                start(applicationContext)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     override fun onRevoke() {
         Log.w(TAG, "VPN permission revoked by system/user")
         teardownVpn()
@@ -111,6 +129,17 @@ class ShieldVpnService : VpnService() {
 
     override fun onDestroy() {
         teardownVpn()
+        if (!cleanStopRequested &&
+            prefs.isProtectionActive() &&
+            prefs.state.value.isVpnFilterEnabled &&
+            !prefs.isTemporarilyUnlocked() &&
+            prepare(this) == null
+        ) {
+            try {
+                start(applicationContext)
+            } catch (_: Exception) {
+            }
+        }
         super.onDestroy()
     }
 

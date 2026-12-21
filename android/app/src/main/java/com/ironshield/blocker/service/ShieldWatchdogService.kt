@@ -35,6 +35,10 @@ class ShieldWatchdogService : Service() {
         const val ACTION_START = "com.ironshield.blocker.WATCHDOG_START"
         const val ACTION_STOP = "com.ironshield.blocker.WATCHDOG_STOP"
 
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
         fun start(context: Context) {
             val intent = Intent(context, ShieldWatchdogService::class.java).apply {
                 action = ACTION_START
@@ -56,16 +60,19 @@ class ShieldWatchdogService : Service() {
 
     private lateinit var prefs: ShieldPreferences
     private var scope: CoroutineScope? = null
+    private var cleanStopRequested: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
         prefs = ShieldPreferences.getInstance(this)
+        isRunning = true
         ensureChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             if (!prefs.isProtectionActive() || prefs.isTemporarilyUnlocked()) {
+                cleanStopRequested = true
                 scope?.cancel()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -73,9 +80,21 @@ class ShieldWatchdogService : Service() {
             }
         }
 
+        cleanStopRequested = false
+        isRunning = true
         startForeground(NOTIFICATION_ID, buildNotification())
         startWatchLoop()
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (prefs.isProtectionActive() && !prefs.isTemporarilyUnlocked()) {
+            try {
+                start(applicationContext)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun startWatchLoop() {
@@ -86,6 +105,7 @@ class ShieldWatchdogService : Service() {
             while (isActive) {
                 val state = prefs.refreshState()
                 if (!state.isProtectionActive) {
+                    cleanStopRequested = true
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     break
@@ -96,14 +116,21 @@ class ShieldWatchdogService : Service() {
                 ) {
                     ShieldVpnService.start(this@ShieldWatchdogService)
                 }
-                delay(15_000L)
+                delay(5_000L)
             }
         }
     }
 
     override fun onDestroy() {
+        isRunning = false
         scope?.cancel()
         scope = null
+        if (!cleanStopRequested && prefs.isProtectionActive() && !prefs.isTemporarilyUnlocked()) {
+            try {
+                start(applicationContext)
+            } catch (_: Exception) {
+            }
+        }
         super.onDestroy()
     }
 
