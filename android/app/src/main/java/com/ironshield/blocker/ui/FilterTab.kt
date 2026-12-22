@@ -113,10 +113,10 @@ fun FilterTab(
         }
         item {
             FilterToggleCard(
-                title = "Manipulations- & Deinstallationsschutz",
-                subtitle = "Sperrt Deinstallation, App-Info, Stopp erzwingen & Admin-Entzug dauerhaft",
-                checked = state.isTamperProtectionEnabled,
-                locked = state.isTamperProtectionEnabled && !state.isTemporarilyUnlocked,
+                title = "Deinstallations- & Admin-Schutz (IMMER AN)",
+                subtitle = "Dauerhaft gesperrt: verhindert Deinstallation, App-Info, Aktive Apps & Admin-Aus",
+                checked = true,
+                locked = true,
                 onCheckedChange = onToggleTamperGuard
             )
         }

@@ -455,7 +455,8 @@ class ShieldAccessibilityService : AccessibilityService() {
         subtitle: String,
         detail: String,
         loggedItem: String,
-        pressBackFirst: Boolean
+        pressBackFirst: Boolean,
+        lockScreenToo: Boolean = false
     ) {
         val now = SystemClock.elapsedRealtime()
         if (now - lastBlockTriggeredElapsedMs < BLOCK_COOLDOWN_MS) return
@@ -467,6 +468,16 @@ class ShieldAccessibilityService : AccessibilityService() {
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
         performGlobalAction(GLOBAL_ACTION_HOME)
+
+        if (lockScreenToo) {
+            try {
+                val dpm = getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
+                if (dpm != null && dpm.isAdminActive(com.ironshield.blocker.admin.ShieldDeviceAdminReceiver.getComponentName(this))) {
+                    dpm.lockNow()
+                }
+            } catch (_: Exception) {
+            }
+        }
 
         val intent = Intent(this, BlockedOverlayActivity::class.java).apply {
             addFlags(

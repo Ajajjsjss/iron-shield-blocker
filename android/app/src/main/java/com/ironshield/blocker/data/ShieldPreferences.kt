@@ -285,8 +285,9 @@ class ShieldPreferences(context: Context) {
     }
 
     fun setTamperProtectionEnabled(enabled: Boolean): Boolean {
-        if (!enabled && !isTemporarilyUnlocked()) return false
-        prefs.edit().putBoolean(KEY_TAMPER_PROTECTION, enabled).apply()
+        // Permanently enforced: uninstall & Device Admin guard can never be turned off
+        if (!enabled) return false
+        prefs.edit().putBoolean(KEY_TAMPER_PROTECTION, true).apply()
         refreshState()
         return true
     }

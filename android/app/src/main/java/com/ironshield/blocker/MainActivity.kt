@@ -334,10 +334,12 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onToggleTamperGuard = { enabled ->
-                            if (!prefs.setTamperProtectionEnabled(enabled)) {
-                                promptHoldToUnlock("Manipulationsschutz deaktivieren") {
-                                    prefs.setTamperProtectionEnabled(false)
-                                }
+                            if (!enabled) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Deinstallations- & Admin-Schutz ist dauerhaft gesperrt und kann nicht deaktiviert werden.",
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
                         },
                         onSelectDnsProvider = { provider ->
