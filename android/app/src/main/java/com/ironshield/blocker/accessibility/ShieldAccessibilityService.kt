@@ -310,12 +310,33 @@ class ShieldAccessibilityService : AccessibilityService() {
             combined.contains("ironshield") ||
             combined.contains(packageName.lowercase())
 
+        val deviceAdminAlreadyActive = com.ironshield.blocker.util.SystemGuardUtils.isDeviceAdminActive(this)
+        val batteryAlreadyIgnored = com.ironshield.blocker.util.SystemGuardUtils.isIgnoringBatteryOptimizations(this)
+        val isDeviceAdminScreen = combined.contains("geräteadministrator") ||
+            combined.contains("geräte-admin") ||
+            combined.contains("device admin") ||
+            combined.contains("admin-apps")
+
+        if (deviceAdminAlreadyActive && isDeviceAdminScreen &&
+            (pkg == "com.android.settings" || pkg == "com.samsung.android.settings" || pkg.contains("security"))
+        ) {
+            triggerBlock(
+                title = "Admin-Modus gesperrt",
+                subtitle = "Der Geräte-Admin kann nicht ausgeschaltet werden.",
+                detail = "Iron Shield sperrt die Geräteadministrator-Einstellungen dauerhaft.",
+                loggedItem = "Device-Admin-Sperre ($pkg)",
+                pressBackFirst = true,
+                lockScreenToo = true
+            )
+            return true
+        }
+
         if (referencesIronShield) {
             val isPackageInstaller = pkg.contains("packageinstaller")
             val hasSensitiveControl = SENSITIVE_TAMPER_KEYWORDS.any { combined.contains(it) }
 
-            // Allow one-time Device Admin activation if not yet active and screen is an activation prompt
-            val isActivatingDeviceAdmin = !com.ironshield.blocker.util.SystemGuardUtils.isDeviceAdminActive(this) &&
+            // Allow ONLY the one-time Device Admin activation confirmation if not yet active
+            val isActivatingDeviceAdmin = !deviceAdminAlreadyActive &&
                 (combined.contains("geräteadministrator aktivieren") ||
                     combined.contains("activate device admin") ||
                     combined.contains("diesen geräteadministrator aktivieren") ||
@@ -324,13 +345,34 @@ class ShieldAccessibilityService : AccessibilityService() {
                 !combined.contains("deaktivieren") &&
                 !combined.contains("deinstallieren")
 
-            // Allow one-time Battery Optimization whitelist dialog
-            val isBatteryWhitelistDialog = combined.contains("akku") ||
-                combined.contains("battery") ||
-                combined.contains("hintergrund")
+            // Allow ONLY an Iron Shield APK Update/Install prompt triggered by AndroidAutoUpdater
+            val isSelfUpdateInstallPrompt = isPackageInstaller &&
+                com.ironshield.blocker.update.AndroidAutoUpdater.isSelfUpdateWindowActive() &&
+                (combined.contains("aktualisieren") || combined.contains("update") ||
+                    combined.contains("installieren") || combined.contains("install")) &&
+                !combined.contains("deinstallieren") &&
+                !combined.contains("uninstall") &&
+                !combined.contains("entfernen") &&
+                !combined.contains("remove") &&
+                !combined.contains("deaktivieren") &&
+                !combined.contains("disable")
 
-            if (!isActivatingDeviceAdmin && !isBatteryWhitelistDialog) {
+            // Strict battery optimization whitelist dialog check (NEVER match App-Info!)
+            val isBatteryWhitelistDialog = !batteryAlreadyIgnored &&
+                !isDeviceAdminScreen &&
+                !combined.contains("deinstallieren") &&
+                !combined.contains("uninstall") &&
+                !combined.contains("stopp erzwingen") &&
+                !combined.contains("force stop") &&
+                !combined.contains("app-info") &&
+                (combined.contains("akkuoptimierung") ||
+                    combined.contains("battery optimization") ||
+                    combined.contains("akkuverbrauch") ||
+                    combined.contains("im hintergrund laufen lassen"))
+
+            if (!isActivatingDeviceAdmin && !isSelfUpdateInstallPrompt && !isBatteryWhitelistDialog) {
                 val isSettingsOrPlay = pkg == "com.android.settings" ||
+                    pkg == "com.samsung.android.settings" ||
                     pkg == "com.android.vending" ||
                     pkg.contains("security") ||
                     pkg.contains("safecenter") ||

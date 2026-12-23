@@ -53,6 +53,11 @@ import com.ironshield.blocker.util.SystemGuardUtils
 fun DashboardTab(
     state: ShieldState,
     permissions: PermissionStatus,
+    appVersion: String,
+    updateStatusText: String,
+    updateBusy: Boolean,
+    updateProgress: Int?,
+    onCheckForUpdate: () -> Unit,
     onActivateProtection: () -> Unit,
     onRequestUnlock: () -> Unit,
     onDeactivateProtection: () -> Unit,
@@ -386,6 +391,63 @@ fun DashboardTab(
                 granted = permissions.batteryOptimizationIgnored,
                 onAction = onRequestBatteryWhitelist
             )
+        }
+
+        // In-app Auto-Update card
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ShieldColors.Surface)
+                    .border(1.dp, ShieldColors.Border, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "App-Updates (v$appVersion)",
+                            color = ShieldColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = updateStatusText,
+                            color = ShieldColors.TextSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = onCheckForUpdate,
+                        enabled = !updateBusy,
+                        colors = ButtonDefaults.buttonColors(containerColor = ShieldColors.SurfaceElevated),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = if (updateBusy) "Lädt..." else "Update prüfen",
+                            color = ShieldColors.TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                if (updateProgress != null && updateProgress in 0..100) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { updateProgress / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = ShieldColors.Emerald,
+                        trackColor = ShieldColors.SurfaceElevated
+                    )
+                }
+            }
         }
 
         item { Spacer(modifier = Modifier.height(16.dp)) }

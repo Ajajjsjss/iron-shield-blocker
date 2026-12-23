@@ -16,24 +16,24 @@ enum class UpstreamDnsProvider(
 ) {
     CLOUDFLARE_FAMILY(
         id = "cloudflare_family",
-        displayName = "Cloudflare Family (1.1.1.3)",
+        displayName = "Cloudflare Family (1.1.1.3 – YT-Kommentare frei)",
         primaryIp = "1.1.1.3",
         secondaryIp = "1.0.0.3",
-        description = "Ultraschnell – blockiert Malware & 18+-Webseiten weltweit"
+        description = "Empfohlen: ultraschnell, blockiert 18+-Seiten & lässt YouTube-Kommentare frei"
     ),
     CLEANBROWSING_ADULT(
         id = "cleanbrowsing_adult",
-        displayName = "CleanBrowsing Adult (185.228.168.168)",
+        displayName = "CleanBrowsing Adult (sperrt YT-Kommentare!)",
         primaryIp = "185.228.168.168",
         secondaryIp = "185.228.169.168",
-        description = "Strenger 18+- & SafeSearch-Filter (blockiert auch Proxys)"
+        description = "Strenger 18+- & SafeSearch-Filter (erzwingt YouTube Eingeschränkten Modus)"
     ),
     ADGUARD_FAMILY(
         id = "adguard_family",
-        displayName = "AdGuard Family (94.140.14.15)",
+        displayName = "AdGuard Family (sperrt YT-Kommentare!)",
         primaryIp = "94.140.14.15",
         secondaryIp = "94.140.15.16",
-        description = "Blockiert 18+-Inhalte, Werbung & Tracker"
+        description = "Blockiert 18+, Werbung & Tracker (erzwingt YouTube Eingeschränkten Modus)"
     );
 
     companion object {

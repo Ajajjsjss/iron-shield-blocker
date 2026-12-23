@@ -49,6 +49,7 @@ import com.ironshield.blocker.util.PermissionStatus
 import com.ironshield.blocker.util.SystemGuardUtils
 import com.ironshield.blocker.vpn.ShieldVpnService
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private enum class MainTab(val label: String, val icon: ImageVector) {
     DASHBOARD("Schutz", Icons.Default.Shield),
@@ -176,10 +177,67 @@ class MainActivity : ComponentActivity() {
         var currentTabIndex by remember { mutableIntStateOf(0) }
         var permissions by remember { mutableStateOf(SystemGuardUtils.checkPermissions(this)) }
 
+        val appVersion = remember { com.ironshield.blocker.update.AndroidAutoUpdater.getCurrentVersionName(this@MainActivity) }
+        var updateStatusText by remember { mutableStateOf("Auto-Update aktiv – prüft beim Start auf neue APK-Versionen.") }
+        var updateBusy by remember { mutableStateOf(false) }
+        var updateProgress by remember { mutableStateOf<Int?>(null) }
+        val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+
+        fun triggerUpdateFlow(silentIfUpToDate: Boolean) {
+            if (updateBusy) return
+            updateBusy = true
+            updateProgress = null
+            if (!silentIfUpToDate) {
+                updateStatusText = "Suche nach Updates..."
+            }
+            coroutineScope.launch {
+                try {
+                    val result = com.ironshield.blocker.update.AndroidAutoUpdater.checkForUpdate(this@MainActivity)
+                    if (!result.success) {
+                        if (!silentIfUpToDate) updateStatusText = result.message
+                        return@launch
+                    }
+                    if (!result.updateAvailable) {
+                        updateStatusText = "Aktuell: v${result.currentVersion} (Auto-Update aktiv)"
+                        return@launch
+                    }
+                    if (!com.ironshield.blocker.update.AndroidAutoUpdater.canRequestPackageInstalls(this@MainActivity)) {
+                        updateStatusText = "Update v${result.latestVersion} gefunden! Bitte erlaube „Unbekannte Apps installieren“."
+                        com.ironshield.blocker.update.AndroidAutoUpdater.openInstallUnknownAppsSettings(this@MainActivity)
+                        return@launch
+                    }
+                    updateStatusText = "Lade Update v${result.latestVersion} herunter..."
+                    updateProgress = 0
+                    val apk = com.ironshield.blocker.update.AndroidAutoUpdater.downloadApk(
+                        this@MainActivity,
+                        result.downloadUrl
+                    ) { pct ->
+                        runOnUiThread {
+                            updateProgress = pct
+                            updateStatusText = "Lade Update v${result.latestVersion} herunter... $pct%"
+                        }
+                    }
+                    updateStatusText = "Installiere v${result.latestVersion}..."
+                    com.ironshield.blocker.update.AndroidAutoUpdater.launchApkInstaller(this@MainActivity, apk)
+                } catch (e: Exception) {
+                    updateStatusText = "Update-Fehler: ${e.message}"
+                } finally {
+                    updateBusy = false
+                    updateProgress = null
+                }
+            }
+        }
+
         // Hold-to-unlock modal state
         var showHoldDialog by remember { mutableStateOf(false) }
         var holdDialogReason by remember { mutableStateOf("Schutz / Einstellungen entsperren") }
         var onHoldCompletedAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+        // Automatic background update check on app launch
+        LaunchedEffect(Unit) {
+            delay(6_000L)
+            triggerUpdateFlow(silentIfUpToDate = true)
+        }
 
         // 1-second live refresh for countdowns, unlock window & permission badges
         LaunchedEffect(Unit) {
@@ -270,6 +328,11 @@ class MainActivity : ComponentActivity() {
                     MainTab.DASHBOARD -> DashboardTab(
                         state = state,
                         permissions = permissions,
+                        appVersion = appVersion,
+                        updateStatusText = updateStatusText,
+                        updateBusy = updateBusy,
+                        updateProgress = updateProgress,
+                        onCheckForUpdate = { triggerUpdateFlow(silentIfUpToDate = false) },
                         onActivateProtection = { armProtectionNow() },
                         onRequestUnlock = {
                             promptHoldToUnlock("Schutz ausschalten / Admin-Fenster öffnen")
