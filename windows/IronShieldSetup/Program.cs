@@ -209,60 +209,86 @@ internal sealed class SetupForm : Form
 
             await Task.Run(() =>
             {
-                // Stop running IronShield / watchdog instances ONLY for swapping binary
+                // 1. Force-stop ALL running IronShield & watchdog processes so the file & mutex are released
                 // (config.json in C:\ProgramData\IronShield is NEVER deleted or reset!)
-                foreach (var p in Process.GetProcessesByName("IronShield"))
+                for (int round = 0; round < 6; round++)
                 {
-                    try
-                    {
-                        p.Kill(entireProcessTree: true);
-                        p.WaitForExit(3000);
-                    }
-                    catch { }
-                    finally { p.Dispose(); }
-                }
+                    var procs = Process.GetProcessesByName("IronShield");
+                    if (procs.Length == 0) break;
 
-                Directory.CreateDirectory(InstallDir);
-
-                for (int i = 0; i < 15; i++)
-                {
-                    try
+                    foreach (var p in procs)
                     {
-                        File.Copy(tempExe, TargetExe, overwrite: true);
-                        break;
+                        try
+                        {
+                            p.Kill(entireProcessTree: true);
+                            p.WaitForExit(2000);
+                        }
+                        catch { }
+                        finally { p.Dispose(); }
                     }
-                    catch
+
+                    if (Process.GetProcessesByName("IronShield").Length > 0)
                     {
+                        RunHidden("taskkill", "/F /T /IM IronShield.exe");
                         Thread.Sleep(400);
                     }
                 }
 
+                Directory.CreateDirectory(InstallDir);
+
+                // 2. Replace TargetExe and verify the copy actually succeeded
+                bool copied = false;
+                Exception? lastCopyError = null;
+                for (int i = 0; i < 20; i++)
+                {
+                    try
+                    {
+                        File.Copy(tempExe, TargetExe, overwrite: true);
+                        copied = true;
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        lastCopyError = ex;
+                        RunHidden("taskkill", "/F /T /IM IronShield.exe");
+                        Thread.Sleep(400);
+                    }
+                }
+
+                if (!copied)
+                    throw new IOException($"Konnte {TargetExe} nicht ersetzen: {lastCopyError?.Message}");
+
                 try { File.Delete(tempExe); } catch { }
 
-                // Register persistent high-privilege logon Scheduled Task
+                // 3. Register persistent high-privilege logon Scheduled Task
                 RunHidden("schtasks", $"/Create /TN \"{TaskName}\" /TR \"\\\"{TargetExe}\\\" --minimized\" /SC ONLOGON /RL HIGHEST /F");
 
-                // Create Desktop shortcut (no Uninstaller entry is registered in Windows Apps & Features!)
+                // 4. Create Desktop shortcut (no Uninstaller entry is registered in Windows Apps & Features!)
                 CreateDesktopShortcut();
 
-                // Launch Iron Shield immediately
-                Process.Start(new ProcessStartInfo
+                // 5. Small pause so Windows finishes releasing Global\IronShieldWindowsSingleInstance
+                Thread.Sleep(600);
+
+                // 6. Launch the NEW Iron Shield binary visibly in the foreground & verify it stays running
+                LaunchInstalledApp();
+                Thread.Sleep(1500);
+
+                if (Process.GetProcessesByName("IronShield").Length == 0)
                 {
-                    FileName = TargetExe,
-                    UseShellExecute = true
-                });
+                    // Retry once with explicit runas elevation
+                    LaunchInstalledApp(useRunAs: true);
+                    Thread.Sleep(1200);
+                }
+
+                if (Process.GetProcessesByName("IronShield").Length == 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Iron Shield wurde aktualisiert, konnte aber nicht automatisch gestartet werden. Bitte starte {TargetExe} manuell.");
+                }
             });
 
-            _statusLbl.Text = $"Fertig! Iron Shield ({versionLabel}) läuft jetzt.";
+            _statusLbl.Text = $"Fertig! Iron Shield ({versionLabel}) wurde gestartet.";
             _statusLbl.ForeColor = Emerald;
-            MessageBox.Show(this,
-                $"Iron Shield ({versionLabel}) wurde erfolgreich installiert/aktualisiert und gestartet!\n\n" +
-                "• Automatische Updates sind ab jetzt eingebaut.\n" +
-                "• Alle Einstellungen, Sperren und der Schutz bleiben aktiv.\n" +
-                "• Es gibt keinen Deinstallations-Eintrag in Windows.",
-                "Iron Shield Setup",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
             Close();
         }
         catch (Exception ex)
@@ -271,6 +297,18 @@ internal sealed class SetupForm : Form
             _statusLbl.ForeColor = Crimson;
             _actionBtn.Enabled = true;
         }
+    }
+
+    private static void LaunchInstalledApp(bool useRunAs = false)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = TargetExe,
+            WorkingDirectory = InstallDir,
+            UseShellExecute = true
+        };
+        if (useRunAs) psi.Verb = "runas";
+        Process.Start(psi);
     }
 
     private static void CreateDesktopShortcut()

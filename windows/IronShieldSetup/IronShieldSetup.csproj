@@ -15,7 +15,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <Product>Iron Shield Installer</Product>
     <Company>Iron Shield</Company>
     <Description>Iron Shield Installer &amp; Updater for Windows (auto-updates from GitHub, no uninstaller)</Description>

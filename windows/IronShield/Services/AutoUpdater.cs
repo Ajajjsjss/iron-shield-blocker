@@ -178,23 +178,25 @@ public static class AutoUpdater
     {
         try
         {
-            // Terminate all running IronShield processes EXCEPT ourselves
             var myPid = Environment.ProcessId;
-            foreach (var proc in Process.GetProcessesByName("IronShield"))
+            for (int round = 0; round < 6; round++)
             {
-                try
+                var others = Process.GetProcessesByName("IronShield")
+                    .Where(p => p.Id != myPid)
+                    .ToList();
+                if (others.Count == 0) break;
+
+                foreach (var proc in others)
                 {
-                    if (proc.Id != myPid)
+                    try
                     {
                         proc.Kill(entireProcessTree: true);
-                        proc.WaitForExit(3000);
+                        proc.WaitForExit(2000);
                     }
+                    catch { }
+                    finally { proc.Dispose(); }
                 }
-                catch { }
-                finally
-                {
-                    proc.Dispose();
-                }
+                Thread.Sleep(350);
             }
 
             if (oldPid != myPid)
@@ -207,16 +209,17 @@ public static class AutoUpdater
                 catch { }
             }
 
-            var targetDir = Path.GetDirectoryName(targetExe);
+            var targetDir = Path.GetDirectoryName(targetExe) ?? Environment.CurrentDirectory;
             if (!string.IsNullOrEmpty(targetDir))
                 Directory.CreateDirectory(targetDir);
 
-            // Retry copy briefly in case Windows still holds the file handle for a moment
-            for (int attempt = 0; attempt < 15; attempt++)
+            bool copied = false;
+            for (int attempt = 0; attempt < 20; attempt++)
             {
                 try
                 {
                     File.Copy(sourceExe, targetExe, overwrite: true);
+                    copied = true;
                     break;
                 }
                 catch
@@ -225,13 +228,20 @@ public static class AutoUpdater
                 }
             }
 
+            if (!copied) return;
+
+            // Allow Windows to fully release Global\IronShieldWindowsSingleInstance mutex
+            Thread.Sleep(600);
+
             var launchArgs = startMinimized ? "--minimized" : "";
-            Process.Start(new ProcessStartInfo
+            var psi = new ProcessStartInfo
             {
                 FileName = targetExe,
                 Arguments = launchArgs,
+                WorkingDirectory = targetDir,
                 UseShellExecute = true
-            });
+            };
+            Process.Start(psi);
         }
         catch
         {
