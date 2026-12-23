@@ -4,4 +4,4 @@
 
 ## Direkter Download
 - **Android APK (v1.3.0):** [Iron-Shield-v1.3.apk](https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.3.apk)
-- **Windows (x64 EXE v1.2.0):** [IronShield.exe](https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield.exe) *(Rechtsklick → Als Administrator ausführen)*
+- **Windows (x64 EXE v1.3.0):** [IronShield.exe](https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield.exe) *(Rechtsklick → Als Administrator ausführen – YouTube-Kommentare frei)*

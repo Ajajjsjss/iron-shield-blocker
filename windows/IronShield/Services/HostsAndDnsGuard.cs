@@ -52,13 +52,6 @@ public static class HostsAndDnsGuard
         "html.duckduckgo.com", "lite.duckduckgo.com"
     ];
 
-    private static readonly string[] YouTubeRestrictDomains =
-    [
-        "www.youtube.com", "m.youtube.com",
-        "youtubei.googleapis.com", "youtube.googleapis.com",
-        "www.youtube-nocookie.com"
-    ];
-
     private static readonly string[] ChromiumPolicyKeys =
     [
         @"SOFTWARE\Policies\Google\Chrome",
@@ -140,11 +133,6 @@ public static class HostsAndDnsGuard
                 foreach (var d in DuckDuckGoSafeSearchDomains)
                 {
                     sb.AppendLine($"{DuckDuckGoSafeV4} {d}");
-                }
-                foreach (var d in YouTubeRestrictDomains)
-                {
-                    sb.AppendLine($"{GoogleSafeSearchV4} {d}");
-                    sb.AppendLine($"{GoogleSafeSearchV6} {d}");
                 }
             }
 
@@ -290,7 +278,8 @@ public static class HostsAndDnsGuard
 
     /// <summary>
     /// Disables browser built-in DoH bypass (which otherwise ignores Windows 1.1.1.3 DNS & hosts file)
-    /// and enforces SafeSearch + YouTube Restricted Mode directly in Chrome, Edge, Brave, and Firefox.
+    /// and enforces SafeSearch directly in Chrome, Edge, Brave, and Firefox (without YouTube Restricted Mode
+    /// so comments remain visible and writable).
     /// </summary>
     public static void ApplyBrowserPolicies(bool enforceSafeSearch)
     {
@@ -306,10 +295,12 @@ public static class HostsAndDnsGuard
                 // Disable browser's private DoH so it MUST use Windows Cloudflare Family DNS + hosts SafeSearch
                 key.SetValue("DnsOverHttpsMode", "off", RegistryValueKind.String);
 
+                // Always remove ForceYouTubeRestrict so YouTube comments stay visible and writable
+                key.DeleteValue("ForceYouTubeRestrict", false);
+
                 if (enforceSafeSearch)
                 {
                     key.SetValue("ForceGoogleSafeSearch", 1, RegistryValueKind.DWord);
-                    key.SetValue("ForceYouTubeRestrict", 2, RegistryValueKind.DWord); // 2 = Strict
                     if (subKeyPath.Contains("Edge", StringComparison.OrdinalIgnoreCase))
                     {
                         key.SetValue("ForceBingSafeSearch", 2, RegistryValueKind.DWord); // 2 = Strict
@@ -318,7 +309,6 @@ public static class HostsAndDnsGuard
                 else
                 {
                     key.DeleteValue("ForceGoogleSafeSearch", false);
-                    key.DeleteValue("ForceYouTubeRestrict", false);
                     key.DeleteValue("ForceBingSafeSearch", false);
                 }
             }

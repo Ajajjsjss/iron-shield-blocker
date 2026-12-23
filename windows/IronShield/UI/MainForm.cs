@@ -558,7 +558,7 @@ public sealed class MainForm : Form
             }
         });
 
-        _chkSafeSearch = CreateToggleCheck("SafeSearch erzwingen (Google, Bing, DuckDuckGo & YouTube)", 96, val =>
+        _chkSafeSearch = CreateToggleCheck("SafeSearch erzwingen (Google, Bing & DuckDuckGo – YT-Kommentare frei)", 96, val =>
         {
             if (!_state.SetSafeSearchEnabled(val))
             {
