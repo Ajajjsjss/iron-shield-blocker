@@ -52,6 +52,11 @@ public sealed class MainForm : Form
     private ComboBox _holdMinutesCombo = null!;
     private Button _uninstallBtn = null!;
 
+    // Update controls
+    private Label _updateStatusLbl = null!;
+    private Button _updateBtn = null!;
+    private bool _updateInProgress;
+
     private bool _suppressCheckEvents;
     private bool _allowExit;
 
@@ -95,7 +100,7 @@ public sealed class MainForm : Form
         };
         var brandSub = new Label
         {
-            Text = "Windows Edition",
+            Text = $"Windows v{AutoUpdater.CurrentVersionString}",
             ForeColor = ShieldPalette.TextMuted,
             Font = new Font("Segoe UI", 9F),
             Location = new Point(20, 52),
@@ -157,6 +162,7 @@ public sealed class MainForm : Form
             });
         }
         _guard.Start();
+        StartAutoUpdateLoop();
 
         _uiTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         _uiTimer.Tick += (_, _) => RefreshDynamicLabels();
@@ -338,7 +344,37 @@ public sealed class MainForm : Form
             TextAlign = ContentAlignment.MiddleLeft
         };
 
-        panel.Controls.AddRange([_adminBanner, hero, _tamperBadgeLbl, _lastBlockedLbl]);
+        var updatePanel = new Panel
+        {
+            BackColor = ShieldPalette.Surface,
+            Location = new Point(0, 492),
+            Size = new Size(600, 56)
+        };
+        _updateStatusLbl = new Label
+        {
+            Text = $"Auto-Update aktiv • Installierte Version: v{AutoUpdater.CurrentVersionString}",
+            ForeColor = ShieldPalette.TextSecondary,
+            Font = new Font("Segoe UI", 9.5F),
+            Location = new Point(14, 0),
+            Size = new Size(410, 56),
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        _updateBtn = new Button
+        {
+            Text = "Update prüfen",
+            BackColor = ShieldPalette.SurfaceElevated,
+            ForeColor = ShieldPalette.TextPrimary,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+            Location = new Point(436, 11),
+            Size = new Size(150, 34),
+            Cursor = Cursors.Hand
+        };
+        _updateBtn.FlatAppearance.BorderSize = 0;
+        _updateBtn.Click += async (_, _) => await RunUpdateCheckAsync(silentIfUpToDate: false, autoInstall: true);
+        updatePanel.Controls.AddRange([_updateStatusLbl, _updateBtn]);
+
+        panel.Controls.AddRange([_adminBanner, hero, _tamperBadgeLbl, _lastBlockedLbl, updatePanel]);
         return panel;
     }
 
@@ -1059,5 +1095,87 @@ public sealed class MainForm : Form
         _lastBlockedLbl.Text = string.IsNullOrEmpty(cfg.LastBlockedItem)
             ? "Noch keine Blockierungen protokolliert."
             : $"Zuletzt blockiert: {cfg.LastBlockedItem}";
+    }
+
+    private void StartAutoUpdateLoop()
+    {
+        Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            while (!IsDisposed)
+            {
+                try
+                {
+                    await RunUpdateCheckAsync(silentIfUpToDate: true, autoInstall: true).ConfigureAwait(false);
+                }
+                catch { }
+                await Task.Delay(TimeSpan.FromHours(6)).ConfigureAwait(false);
+            }
+        });
+    }
+
+    private async Task RunUpdateCheckAsync(bool silentIfUpToDate, bool autoInstall)
+    {
+        if (_updateInProgress) return;
+        _updateInProgress = true;
+
+        void SetStatus(string text, Color? color = null, bool enableBtn = true)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            BeginInvoke(() =>
+            {
+                if (_activeTab == 0 && _updateStatusLbl != null && !_updateStatusLbl.IsDisposed)
+                {
+                    _updateStatusLbl.Text = text;
+                    _updateStatusLbl.ForeColor = color ?? ShieldPalette.TextSecondary;
+                    _updateBtn.Enabled = enableBtn;
+                }
+            });
+        }
+
+        try
+        {
+            if (!silentIfUpToDate) SetStatus("Suche nach Updates...", ShieldPalette.TextSecondary, enableBtn: false);
+
+            var check = await AutoUpdater.CheckForUpdateAsync().ConfigureAwait(false);
+            if (!check.Success)
+            {
+                if (!silentIfUpToDate) SetStatus(check.Message, ShieldPalette.Amber, enableBtn: true);
+                return;
+            }
+
+            if (!check.UpdateAvailable)
+            {
+                SetStatus($"Aktuell: v{check.CurrentVersion} (Auto-Update aktiv)", ShieldPalette.Emerald, enableBtn: true);
+                return;
+            }
+
+            SetStatus($"Lade Update v{check.LatestVersion} herunter... 0%", ShieldPalette.Amber, enableBtn: false);
+
+            var progress = new Progress<int>(pct =>
+            {
+                SetStatus($"Lade Update v{check.LatestVersion} herunter... {pct}%", ShieldPalette.Amber, enableBtn: false);
+            });
+
+            var downloadedExe = await AutoUpdater.DownloadUpdateAsync(check.DownloadUrl, progress).ConfigureAwait(false);
+            SetStatus($"Installiere v{check.LatestVersion} & starte neu...", ShieldPalette.Emerald, enableBtn: false);
+
+            if (autoInstall)
+            {
+                var startMin = !Visible || WindowState == FormWindowState.Minimized;
+                _allowExit = true;
+                AutoUpdater.LaunchUpdateSwap(downloadedExe, startMin);
+                if (!IsDisposed && IsHandleCreated)
+                    BeginInvoke(Application.Exit);
+            }
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Update-Fehler: {ex.Message}", ShieldPalette.Crimson, enableBtn: true);
+        }
+        finally
+        {
+            _updateInProgress = false;
+        }
     }
 }

@@ -12,6 +12,16 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Self-update swap mode: executed by the freshly downloaded IronShield.exe
+        if (args.Length >= 4 && args[0] == "--apply-update" && int.TryParse(args[1], out var oldPid))
+        {
+            var sourceExe = args[2];
+            var targetExe = args[3];
+            var minimized = args.Length >= 5 && args[4] == "--minimized";
+            AutoUpdater.ApplyUpdateAndRelaunch(oldPid, sourceExe, targetExe, minimized);
+            return;
+        }
+
         // Watchdog mode: silently monitors parent IronShield.exe and respawns if killed
         if (args.Length >= 2 && args[0] == "--watchdog" && int.TryParse(args[1], out var parentPid))
         {

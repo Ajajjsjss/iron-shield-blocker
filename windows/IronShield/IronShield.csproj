@@ -15,7 +15,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <Product>Iron Shield</Product>
     <Company>Iron Shield</Company>
     <Description>Iron Shield 18+ Blocker, App Blocker &amp; Tamper Guard for Windows</Description>
