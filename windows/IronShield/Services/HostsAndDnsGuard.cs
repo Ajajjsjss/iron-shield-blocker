@@ -285,6 +285,9 @@ public static class HostsAndDnsGuard
     {
         if (!OperatingSystem.IsWindows()) return;
 
+        // Always purge ForceYouTubeRestrict from BOTH HKLM and HKCU
+        PurgeYouTubeRestrictPolicies();
+
         foreach (var subKeyPath in ChromiumPolicyKeys)
         {
             try
@@ -294,9 +297,6 @@ public static class HostsAndDnsGuard
 
                 // Disable browser's private DoH so it MUST use Windows Cloudflare Family DNS + hosts SafeSearch
                 key.SetValue("DnsOverHttpsMode", "off", RegistryValueKind.String);
-
-                // Always remove ForceYouTubeRestrict so YouTube comments stay visible and writable
-                key.DeleteValue("ForceYouTubeRestrict", false);
 
                 if (enforceSafeSearch)
                 {
@@ -334,9 +334,32 @@ public static class HostsAndDnsGuard
         }
     }
 
+    public static void PurgeYouTubeRestrictPolicies()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        foreach (var hive in new[] { Registry.LocalMachine, Registry.CurrentUser })
+        {
+            foreach (var subKeyPath in ChromiumPolicyKeys)
+            {
+                try
+                {
+                    using var key = hive.OpenSubKey(subKeyPath, writable: true);
+                    key?.DeleteValue("ForceYouTubeRestrict", false);
+                }
+                catch
+                {
+                    // Ignore
+                }
+            }
+        }
+    }
+
     public static void RemoveBrowserPolicies()
     {
         if (!OperatingSystem.IsWindows()) return;
+
+        PurgeYouTubeRestrictPolicies();
 
         foreach (var subKeyPath in ChromiumPolicyKeys)
         {
@@ -389,9 +412,22 @@ public static class HostsAndDnsGuard
         var inside = false;
         foreach (var line in lines)
         {
-            if (line.Trim() == StartMarker) { inside = true; continue; }
-            if (line.Trim() == EndMarker) { inside = false; continue; }
-            if (!inside) result.Add(line);
+            var trimmed = line.Trim();
+            if (trimmed == StartMarker) { inside = true; continue; }
+            if (trimmed == EndMarker) { inside = false; continue; }
+            if (inside) continue;
+
+            // Also scrub any stray YouTube Restricted Mode hosts redirects left over from older versions
+            var lower = trimmed.ToLowerInvariant();
+            if ((lower.Contains("youtube.com") || lower.Contains("youtubei.googleapis.com") ||
+                 lower.Contains("youtube.googleapis.com") || lower.Contains("youtube-nocookie.com")) &&
+                (lower.Contains("216.239.38.120") || lower.Contains("216.239.38.119") ||
+                 lower.Contains("2001:4860:4802:32::78") || lower.Contains("2001:4860:4802:32::77")))
+            {
+                continue;
+            }
+
+            result.Add(line);
         }
         while (result.Count > 0 && string.IsNullOrWhiteSpace(result[^1]))
             result.RemoveAt(result.Count - 1);

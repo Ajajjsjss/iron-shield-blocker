@@ -1,5 +1,5 @@
 {
-  "version": "1.4.1",
+  "version": "1.4.2",
   "downloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield.exe",
-  "notes": "Zuverlässiger automatischer Neustart der neuen App nach Setup/Update (Mutex- & Prozess-Fix)."
+  "notes": "Vollständige YouTube-Kommentar-Freigabe (löscht ForceYouTubeRestrict aus HKLM & HKCU + alte hosts-Einträge)."
 }

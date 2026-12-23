@@ -151,16 +151,17 @@ public sealed class MainForm : Form
         SwitchTab(0);
         RefreshAllUi();
 
-        // Sync system hosts/DNS if protection was already armed (e.g. after reboot)
+        // Always purge any leftover ForceYouTubeRestrict registry policies & sync hosts/DNS
         var initialCfg = _state.Snapshot();
-        if (initialCfg.IsProtectionActive && initialCfg.IsHostsDnsFilterEnabled)
+        Task.Run(() =>
         {
-            Task.Run(() =>
+            HostsAndDnsGuard.PurgeYouTubeRestrictPolicies();
+            if (initialCfg.IsProtectionActive && initialCfg.IsHostsDnsFilterEnabled)
             {
                 HostsAndDnsGuard.ApplyHostsBlock(initialCfg.CustomDomains, initialCfg.IsSafeSearchEnabled);
                 HostsAndDnsGuard.ApplyFamilyDns(initialCfg.DnsProvider, initialCfg.IsSafeSearchEnabled);
-            });
-        }
+            }
+        });
         _guard.Start();
         StartAutoUpdateLoop();
 
@@ -1179,3 +1180,4 @@ public sealed class MainForm : Form
         }
     }
 }
+
