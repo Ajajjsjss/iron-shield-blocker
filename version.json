@@ -1,7 +1,7 @@
 {
-  "version": "1.4.2",
+  "version": "1.4.3",
   "downloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield.exe",
-  "notes": "Vollständige YouTube-Kommentar-Freigabe (löscht ForceYouTubeRestrict aus HKLM & HKCU + alte hosts-Einträge).",
+  "notes": "Geräte-Manager, Dienste, Ereignisanzeige, Aufgabenplanung, Registry & Installierte Apps bleiben für Problemlösung offen – nur Iron Shield selbst ist geschützt.",
   "androidVersion": "1.4.0",
   "androidDownloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.4.apk",
   "androidNotes": "Integrierter In-App Auto-Updater (mit Update-sicherem Manipulationsschutz) & YouTube-Kommentar-Hinweise bei den DNS-Anbietern."

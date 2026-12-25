@@ -15,12 +15,15 @@ public sealed class WindowsGuardEngine : IDisposable
         "tor", "waterfox", "librewolf", "duckduckgo", "arc"
     };
 
-    private static readonly string[] TamperWindowKeywords =
+    private static readonly HashSet<string> TargetedTamperProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "mmc", "regedit", "systemsettings", "applicationframehost", "control",
+        "msiexec", "cmd", "powershell", "pwsh", "explorer", "taskmgr"
+    };
+
+    private static readonly string[] IronShieldTargetTokens =
     [
-        "installierte apps", "installed apps", "apps & features", "apps und features",
-        "programme und features", "programs and features", "programm deinstallieren",
-        "uninstall or change a program", "aufgabenplanung", "task scheduler",
-        "registrierungs-editor", "registry editor"
+        "iron shield", "ironshield", "ironshieldautostart"
     ];
 
     private static readonly string[] TimeWindowKeywords =
@@ -33,6 +36,7 @@ public sealed class WindowsGuardEngine : IDisposable
     private CancellationTokenSource? _cts;
     private long _lastHostsSyncTick;
     private long _lastDnsSyncTick;
+    private long _lastAutostartSyncTick;
     private long _lastBlockToastTick;
 
     public WindowsGuardEngine(ShieldStateManager stateManager, Action<BlockEvent> onBlocked)
@@ -80,16 +84,25 @@ public sealed class WindowsGuardEngine : IDisposable
         var unlocked = _stateManager.IsTemporarilyUnlocked;
         if (unlocked) return;
 
-        // 1. ALWAYS-ON Tamper & Uninstall Protection (active even when 18+ filter is off!)
+        var nowTick = Environment.TickCount64;
+
+        // 1. ALWAYS-ON targeted Tamper Protection (allows Device Manager, Services, Installed Apps, etc.!)
         if (cfg.IsTamperProtectionEnabled)
         {
             CheckForegroundTamperAttempt(cfg, _stateManager.IsHardcoreTimedLockActive);
+
+            // Silently re-ensure IronShieldAutostart task & ProgramData binary every 30s
+            // so disabling/deleting the task in Task Scheduler doesn't stick.
+            if (nowTick - _lastAutostartSyncTick > 30_000)
+            {
+                _lastAutostartSyncTick = nowTick;
+                Task.Run(AutostartAndWatchdog.EnsureInstalledAndAutostart);
+            }
         }
 
         if (!cfg.IsProtectionActive) return;
 
         // 2. Periodically re-enforce hosts file (18+ + SafeSearch) every 5s and IPv4/IPv6 DNS + Browser policies every 15s
-        var nowTick = Environment.TickCount64;
         if (cfg.IsHostsDnsFilterEnabled && nowTick - _lastHostsSyncTick > 5000)
         {
             _lastHostsSyncTick = nowTick;
@@ -160,20 +173,31 @@ public sealed class WindowsGuardEngine : IDisposable
         }
         catch { }
 
-        // Block Task Manager only if someone opens "Iron Shield" properties or tries to kill?
-        // Note: Watchdog respawns IronShield automatically if killed via Task Manager!
-        // Here we block Uninstallers, Apps & Features, Task Scheduler, Registry Editor, etc.
-        var isTamperTool = procName is "regedit" or "mmc" ||
-            TamperWindowKeywords.Any(k => lowerTitle.Contains(k, StringComparison.Ordinal));
+        // NEVER block normal troubleshooting tools (Device Manager, Services, Event Viewer,
+        // Registry Editor, Task Scheduler, or Installed Apps for managing other apps).
+        // ONLY intervene if the window specifically targets Iron Shield itself!
+        var targetsIronShield = IronShieldTargetTokens.Any(t => lowerTitle.Contains(t, StringComparison.Ordinal));
+        var isUninstallOrTamperDialog = lowerTitle.Contains("deinstall") ||
+            lowerTitle.Contains("uninstall") ||
+            lowerTitle.Contains("eigenschaften") ||
+            lowerTitle.Contains("properties") ||
+            lowerTitle.Contains("aufgabenplanung") ||
+            lowerTitle.Contains("task scheduler") ||
+            lowerTitle.Contains("registrier") ||
+            lowerTitle.Contains("registry");
 
-        if (isTamperTool)
+        if (targetsIronShield && procName != "ironshield" &&
+            (TargetedTamperProcesses.Contains(procName) || isUninstallOrTamperDialog))
         {
-            // Minimize/Close Settings/Uninstaller window
+            // Don't close a normal Explorer folder just named IronShield or our Setup updater
+            if (procName == "ironshield-setup") return;
+            if (procName == "explorer" && !isUninstallOrTamperDialog) return;
+
             PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
             EmitBlock(
-                "Deinstallationsschutz aktiv",
-                "Apps deinstallieren & System-Eingriffe sind durch Iron Shield gesperrt.",
-                "Entsperre zuerst über den 5-Minuten-Halteknopf in Iron Shield.",
+                "Iron Shield ist geschützt",
+                "Du kannst Geräte-Manager, Dienste & andere Apps normal nutzen – nur Iron Shield selbst ist gesperrt.",
+                "Zum Ausschalten des Schutzes nutze den 5-Minuten-Halteknopf in Iron Shield.",
                 $"Tamper-Schutz: {title}"
             );
             return;
