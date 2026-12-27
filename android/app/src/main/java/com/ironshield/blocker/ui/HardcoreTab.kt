@@ -13,18 +13,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.LockClock
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.LockClock
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -73,10 +74,10 @@ fun HardcoreTab(
         val preset = pendingLockPreset!!
         AlertDialog(
             onDismissRequest = { pendingLockPreset = null },
-            containerColor = ShieldColors.Surface,
+            containerColor = ShieldColors.SurfaceElevated,
             title = {
                 Text(
-                    text = "Hardcore-Zeitsperre starten?",
+                    text = "Hardcore-Sperre starten?",
                     color = ShieldColors.Amber,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -84,7 +85,7 @@ fun HardcoreTab(
             text = {
                 Text(
                     text = "Iron Shield wird für ${preset.label} KOMPLETT unabschaltbar gesperrt.\n\n" +
-                        "Während dieser Zeit ist sogar der 5-Minuten-Halteknopf deaktiviert und Datum/Uhrzeit-Änderungen werden blockiert. Es gibt keinen vorzeitigen Abbruch.",
+                        "Während dieser Zeit ist sogar der 5-Minuten-Halteknopf deaktiviert und Datum/Uhrzeit-Änderungen werden blockiert.",
                     color = ShieldColors.TextPrimary,
                     fontSize = 14.sp,
                     lineHeight = 20.sp
@@ -96,7 +97,8 @@ fun HardcoreTab(
                         onStartHardcoreTimedLock(preset.durationMs)
                         pendingLockPreset = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = ShieldColors.Amber)
+                    colors = ButtonDefaults.buttonColors(containerColor = ShieldColors.Amber),
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("Jetzt sperren", color = Color.Black, fontWeight = FontWeight.ExtraBold)
                 }
@@ -117,93 +119,114 @@ fun HardcoreTab(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text(
-                text = "Hardcore-Modus",
-                color = ShieldColors.TextPrimary,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                text = "Erhöhe die Hürde gegen das Ausschalten: längere Haltezeit (min. 5 Min.) oder komplett unabschaltbare Zeitsperre.",
-                color = ShieldColors.TextSecondary,
-                fontSize = 12.sp
-            )
+            Column {
+                Text(
+                    text = "Hardcore-Modus",
+                    color = ShieldColors.TextPrimary,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp
+                )
+                Text(
+                    text = "Maximale Disziplin durch höhere Haltezeit oder unabschaltbare Zeitsperre",
+                    color = ShieldColors.TextMuted,
+                    fontSize = 12.sp
+                )
+            }
         }
 
-        // Active Hardcore Lockout Status
         if (state.isHardcoreTimedLockActive) {
             item {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(ShieldColors.AmberDark.copy(alpha = 0.5f))
-                        .border(1.5.dp, ShieldColors.Amber, RoundedCornerShape(18.dp))
-                        .padding(18.dp),
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(ShieldColors.Amber.copy(alpha = 0.22f), ShieldColors.AmberSoft)
+                            )
+                        )
+                        .border(1.5.dp, ShieldColors.Amber.copy(alpha = 0.75f), RoundedCornerShape(22.dp))
+                        .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
-                        imageVector = Icons.Default.LockClock,
+                        imageVector = Icons.Rounded.LockClock,
                         contentDescription = null,
-                        tint = ShieldColors.Amber
+                        tint = ShieldColors.Amber,
+                        modifier = Modifier.size(30.dp)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "ZEITSPERRE LÄUFT – KEIN AUSSCHALTEN MÖGLICH",
+                        text = "ZEITSPERRE LÄUFT",
                         color = ShieldColors.Amber,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.sp
+                        letterSpacing = 1.2.sp
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = SystemGuardUtils.formatDurationHuman(state.hardcoreRemainingMs),
                         color = ShieldColors.TextPrimary,
-                        fontSize = 30.sp,
+                        fontSize = 34.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = FontFamily.Monospace
                     )
                     Text(
-                        text = "Uhrzeit-Manipulation wird durch den System-Uptime-Timer blockiert.",
+                        text = "Uhrzeit-Manipulation wird blockiert.",
                         color = ShieldColors.TextSecondary,
-                        fontSize = 11.sp
+                        fontSize = 11.5.sp
                     )
                 }
             }
         }
 
-        // Section 1: Continuous Hold Duration (Minimum 5 minutes enforced)
+        // Hold Duration Segmented Selector
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(ShieldColors.Surface)
-                    .border(1.dp, ShieldColors.Border, RoundedCornerShape(16.dp))
+                    .border(1.dp, ShieldColors.Border, RoundedCornerShape(22.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.Timer, contentDescription = null, tint = ShieldColors.Crimson)
-                    Text(
-                        text = "Halteknopf-Dauer (Minimum 5 Min.)",
-                        color = ShieldColors.TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ShieldColors.CrimsonSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Timer, contentDescription = null, tint = ShieldColors.Crimson, modifier = Modifier.size(20.dp))
+                    }
+                    Column {
+                        Text(
+                            text = "Halteknopf-Dauer",
+                            color = ShieldColors.TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Aktuell ${state.holdDurationSeconds / 60} Min. · Minimum 5 Min.",
+                            color = ShieldColors.TextMuted,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
-                Text(
-                    text = "Aktuell eingestellt: ${state.holdDurationSeconds / 60} Minuten am Stück gedrückt halten. Bei aktivem Schutz kannst du die Zeit nur erhöhen, nicht verkürzen.",
-                    color = ShieldColors.TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
-                )
+
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ShieldColors.Background)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     HOLD_MINUTE_OPTIONS.forEach { mins ->
                         val selected = state.holdDurationSeconds == mins * 60
@@ -215,22 +238,20 @@ fun HardcoreTab(
                                 .background(
                                     when {
                                         selected -> ShieldColors.Crimson
-                                        canSelect -> ShieldColors.SurfaceElevated
-                                        else -> ShieldColors.Background
+                                        else -> Color.Transparent
                                     }
                                 )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (selected) ShieldColors.Crimson else ShieldColors.Border,
-                                    shape = RoundedCornerShape(10.dp)
-                                )
                                 .clickable(enabled = canSelect) { onSetHoldMinutes(mins) }
-                                .padding(vertical = 12.dp),
+                                .padding(vertical = 11.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "${mins}m",
-                                color = if (canSelect) ShieldColors.TextPrimary else ShieldColors.TextMuted,
+                                color = when {
+                                    selected -> Color.White
+                                    canSelect -> ShieldColors.TextSecondary
+                                    else -> ShieldColors.TextMuted.copy(alpha = 0.45f)
+                                },
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -240,35 +261,44 @@ fun HardcoreTab(
             }
         }
 
-        // Section 2: Unbreakable Timed Lockout
+        // Timed Lockout Grid
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(ShieldColors.Surface)
-                    .border(1.dp, ShieldColors.Border, RoundedCornerShape(16.dp))
+                    .border(1.dp, ShieldColors.Border, RoundedCornerShape(22.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.LocalFireDepartment, contentDescription = null, tint = ShieldColors.Amber)
-                    Text(
-                        text = "Zeitlich komplett unabschaltbare Sperre",
-                        color = ShieldColors.TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ShieldColors.AmberSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = ShieldColors.Amber, modifier = Modifier.size(20.dp))
+                    }
+                    Column {
+                        Text(
+                            text = "Unabschaltbare Zeitsperre",
+                            color = ShieldColors.TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Sperrt sogar den 5-Minuten-Halteknopf",
+                            color = ShieldColors.TextMuted,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
-                Text(
-                    text = "Sperrt sogar den 5-Minuten-Halteknopf bis zum Ablauf der Zeit. Ideal für kritische Abende, Wochenenden oder komplette Entzugsphasen.",
-                    color = ShieldColors.TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
-                )
 
                 HARDCORE_PRESETS.chunked(2).forEach { rowPresets ->
                     Row(
@@ -276,18 +306,21 @@ fun HardcoreTab(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         rowPresets.forEach { preset ->
-                            OutlinedButton(
-                                onClick = { pendingLockPreset = preset },
-                                shape = RoundedCornerShape(12.dp),
+                            Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(ShieldColors.AmberSoft.copy(alpha = 0.65f))
+                                    .border(1.dp, ShieldColors.Amber.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                    .clickable { pendingLockPreset = preset }
+                                    .padding(vertical = 14.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = preset.label,
                                     color = ShieldColors.Amber,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.5.sp
                                 )
                             }
                         }
@@ -296,43 +329,54 @@ fun HardcoreTab(
             }
         }
 
-        // Section 3: Android Always-On VPN extra hardening tip
+        // Always-On VPN Hardening Card
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(ShieldColors.Surface)
-                    .border(1.dp, ShieldColors.Border, RoundedCornerShape(16.dp))
+                    .border(1.dp, ShieldColors.Border, RoundedCornerShape(22.dp))
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.VpnKey, contentDescription = null, tint = ShieldColors.Emerald)
-                    Text(
-                        text = "Profi-Tipp: Immer aktives VPN",
-                        color = ShieldColors.TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ShieldColors.EmeraldSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.VpnKey, contentDescription = null, tint = ShieldColors.Emerald, modifier = Modifier.size(20.dp))
+                    }
+                    Column {
+                        Text(
+                            text = "Immer aktives VPN",
+                            color = ShieldColors.TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Internet ohne 18+-Filter unmöglich machen",
+                            color = ShieldColors.TextMuted,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
-                Text(
-                    text = "Aktiviere in den Android VPN-Einstellungen bei IronShield zusätzlich „Immer aktives VPN“ und „Verbindungen ohne VPN blockieren“. Dann ist Internet ohne den 18+-Filter komplett unmöglich!",
-                    color = ShieldColors.TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
-                )
                 Button(
                     onClick = onOpenVpnSettings,
                     colors = ButtonDefaults.buttonColors(containerColor = ShieldColors.SurfaceElevated),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
                 ) {
                     Text(
-                        text = "Android VPN-Einstellungen öffnen",
+                        text = "VPN-Einstellungen öffnen",
                         color = ShieldColors.Emerald,
                         fontWeight = FontWeight.Bold
                     )
@@ -340,6 +384,6 @@ fun HardcoreTab(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(20.dp)) }
+        item { Spacer(modifier = Modifier.height(14.dp)) }
     }
 }

@@ -21,15 +21,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -44,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +65,7 @@ import kotlinx.coroutines.withContext
 private enum class AppFilterChip(val label: String) {
     ALL("Alle"),
     BLOCKED("Gesperrt"),
-    SOCIAL("Social Media"),
+    SOCIAL("Social"),
     BROWSER("Browser")
 }
 
@@ -108,28 +112,57 @@ fun AppBlockerTab(
     ) {
         Spacer(modifier = Modifier.height(14.dp))
 
-        Text(
-            text = "Extra App-Blocker",
-            color = ShieldColors.TextPrimary,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Text(
-            text = "Hinzufügen geht sofort. Entsperren einer App erfordert bei aktivem Schutz den ${state.holdDurationSeconds / 60}-Minuten-Halteknopf.",
-            color = ShieldColors.TextSecondary,
-            fontSize = 12.sp,
-            lineHeight = 17.sp
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "App-Blocker",
+                    color = ShieldColors.TextPrimary,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp
+                )
+                Text(
+                    text = "Entsperren bei aktivem Schutz: ${state.holdDurationSeconds / 60} Min. halten",
+                    color = ShieldColors.TextMuted,
+                    fontSize = 12.sp
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(ShieldColors.CrimsonSoft)
+                    .border(1.dp, ShieldColors.Crimson.copy(alpha = 0.4f), CircleShape)
+                    .padding(horizontal = 11.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "${state.blockedPackages.size} gesperrt",
+                    color = ShieldColors.Crimson,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("App suchen (z. B. Instagram, Reddit, Chrome)...", fontSize = 13.sp) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            placeholder = { Text("App suchen...", color = ShieldColors.TextMuted, fontSize = 13.5.sp) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = ShieldColors.TextMuted) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Löschen", tint = ShieldColors.TextMuted)
+                    }
+                }
+            },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = ShieldColors.Crimson,
                 unfocusedBorderColor = ShieldColors.Border,
@@ -145,28 +178,39 @@ fun AppBlockerTab(
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(AppFilterChip.entries) { chip ->
-                val countSuffix = if (chip == AppFilterChip.BLOCKED) {
-                    " (${state.blockedPackages.size})"
-                } else ""
+                val countSuffix = if (chip == AppFilterChip.BLOCKED) " (${state.blockedPackages.size})" else ""
                 FilterChip(
                     selected = selectedFilter == chip,
                     onClick = { selectedFilter = chip },
-                    label = { Text(chip.label + countSuffix, fontSize = 12.sp) },
+                    label = {
+                        Text(
+                            chip.label + countSuffix,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = ShieldColors.Crimson,
-                        selectedLabelColor = ShieldColors.TextPrimary,
+                        selectedLabelColor = Color.White,
                         containerColor = ShieldColors.Surface,
                         labelColor = ShieldColors.TextSecondary
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = selectedFilter == chip,
+                        borderColor = ShieldColors.Border,
+                        selectedBorderColor = ShieldColors.Crimson
                     )
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = ShieldColors.Crimson)
+                CircularProgressIndicator(color = ShieldColors.Crimson, strokeWidth = 3.dp)
             }
         } else if (filteredApps.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -178,8 +222,8 @@ fun AppBlockerTab(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(filteredApps, key = { it.packageName }) { app ->
                     val isBlocked = app.packageName in state.blockedPackages
@@ -213,12 +257,12 @@ private fun AppItemRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(ShieldColors.Surface)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (isBlocked) ShieldColors.CrimsonSoft.copy(alpha = 0.55f) else ShieldColors.Surface)
             .border(
                 width = 1.dp,
-                color = if (isBlocked) ShieldColors.Crimson.copy(alpha = 0.55f) else ShieldColors.Border,
-                shape = RoundedCornerShape(14.dp)
+                color = if (isBlocked) ShieldColors.Crimson.copy(alpha = 0.5f) else ShieldColors.Border,
+                shape = RoundedCornerShape(18.dp)
             )
             .clickable { onToggle(!isBlocked) }
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -230,18 +274,18 @@ private fun AppItemRow(
                 bitmap = iconBitmap,
                 contentDescription = app.label,
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
             )
         } else {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(ShieldColors.SurfaceElevated),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Apps, contentDescription = null, tint = ShieldColors.TextSecondary)
+                Icon(Icons.Rounded.Apps, contentDescription = null, tint = ShieldColors.TextSecondary)
             }
         }
 
@@ -253,22 +297,22 @@ private fun AppItemRow(
                 Text(
                     text = app.label,
                     color = ShieldColors.TextPrimary,
-                    fontSize = 14.sp,
+                    fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (lockedForUnblock) {
                     Icon(
-                        imageVector = Icons.Default.Lock,
+                        imageVector = Icons.Rounded.Lock,
                         contentDescription = "Gesperrt",
                         tint = ShieldColors.Amber,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
             Text(
-                text = if (isBlocked) "GESPERRT • ${app.packageName}" else app.packageName,
+                text = if (isBlocked) "Gesperrt · ${app.packageName}" else app.packageName,
                 color = if (isBlocked) ShieldColors.Crimson else ShieldColors.TextMuted,
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -280,9 +324,11 @@ private fun AppItemRow(
             checked = isBlocked,
             onCheckedChange = onToggle,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = ShieldColors.TextPrimary,
+                checkedThumbColor = Color.White,
                 checkedTrackColor = ShieldColors.Crimson,
-                uncheckedTrackColor = ShieldColors.SurfaceElevated
+                uncheckedThumbColor = ShieldColors.TextSecondary,
+                uncheckedTrackColor = ShieldColors.SurfaceElevated,
+                uncheckedBorderColor = ShieldColors.BorderStrong
             )
         )
     }

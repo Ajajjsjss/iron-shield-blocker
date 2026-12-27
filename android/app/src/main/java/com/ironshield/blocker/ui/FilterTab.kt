@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,15 +15,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,55 +79,91 @@ fun FilterTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(
-                text = "18+-Filter & Schutzmodule",
-                color = ShieldColors.TextPrimary,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                text = "${BlocklistEngine.totalBuiltInRuleCount()}+ lokale 18+-Regeln + Upstream-DNS mit Millionen gesperrten Adult-Domains.",
-                color = ShieldColors.TextSecondary,
-                fontSize = 12.sp
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "18+ Filter",
+                        color = ShieldColors.TextPrimary,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.4).sp
+                    )
+                    Text(
+                        text = "DNS-Schutz, Browser-Filter & eigene Regeln",
+                        color = ShieldColors.TextMuted,
+                        fontSize = 12.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ShieldColors.EmeraldSoft)
+                        .border(1.dp, ShieldColors.Emerald.copy(alpha = 0.4f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "${BlocklistEngine.totalBuiltInRuleCount()}+ Regeln",
+                        color = ShieldColors.Emerald,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
 
-        // Core toggles
+        // Grouped Protection Toggles Card
         item {
-            FilterToggleCard(
-                title = "Systemweiter 18+-DNS-Filter (VPN)",
-                subtitle = "Blockiert 18+-Domains in allen Apps & Browsern",
-                checked = state.isVpnFilterEnabled,
-                locked = state.isVpnFilterEnabled && state.isLockedForModifications,
-                onCheckedChange = onToggleVpnFilter
-            )
-        }
-        item {
-            FilterToggleCard(
-                title = "Browser URL- & Keyword-Schutz",
-                subtitle = "Erkennt 18+-Webseiten und Suchbegriffe live im Browser",
-                checked = state.isBrowserFilterEnabled,
-                locked = state.isBrowserFilterEnabled && state.isLockedForModifications,
-                onCheckedChange = onToggleBrowserFilter
-            )
-        }
-        item {
-            FilterToggleCard(
-                title = "Inkognito- / Privaten Modus blockieren",
-                subtitle = "Schließt Inkognito-Tabs in Chrome, Firefox, Brave & Co.",
-                checked = state.isBlockIncognitoEnabled,
-                locked = state.isBlockIncognitoEnabled && state.isLockedForModifications,
-                onCheckedChange = onToggleIncognito
-            )
-        }
-        item {
-            FilterToggleCard(
-                title = "Deinstallations- & Admin-Schutz (IMMER AN)",
-                subtitle = "Dauerhaft gesperrt: verhindert Deinstallation, App-Info, Aktive Apps & Admin-Aus",
-                checked = true,
-                locked = true,
-                onCheckedChange = onToggleTamperGuard
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(ShieldColors.Surface)
+                    .border(1.dp, ShieldColors.Border, RoundedCornerShape(22.dp))
+            ) {
+                FilterSwitchRow(
+                    icon = Icons.Rounded.Dns,
+                    iconTint = ShieldColors.Emerald,
+                    title = "18+-DNS-Filter (VPN)",
+                    subtitle = "Blockiert Domains systemweit in allen Apps",
+                    checked = state.isVpnFilterEnabled,
+                    locked = state.isVpnFilterEnabled && state.isLockedForModifications,
+                    onCheckedChange = onToggleVpnFilter
+                )
+                HorizontalDivider(color = ShieldColors.Border, modifier = Modifier.padding(horizontal = 16.dp))
+                FilterSwitchRow(
+                    icon = Icons.Rounded.Language,
+                    iconTint = ShieldColors.Sky,
+                    title = "Browser URL- & Keyword-Schutz",
+                    subtitle = "Erkennt 18+-Seiten & Suchbegriffe live",
+                    checked = state.isBrowserFilterEnabled,
+                    locked = state.isBrowserFilterEnabled && state.isLockedForModifications,
+                    onCheckedChange = onToggleBrowserFilter
+                )
+                HorizontalDivider(color = ShieldColors.Border, modifier = Modifier.padding(horizontal = 16.dp))
+                FilterSwitchRow(
+                    icon = Icons.Rounded.VisibilityOff,
+                    iconTint = ShieldColors.Amber,
+                    title = "Inkognito-Modus blockieren",
+                    subtitle = "Schließt private Tabs in Browsern sofort",
+                    checked = state.isBlockIncognitoEnabled,
+                    locked = state.isBlockIncognitoEnabled && state.isLockedForModifications,
+                    onCheckedChange = onToggleIncognito
+                )
+                HorizontalDivider(color = ShieldColors.Border, modifier = Modifier.padding(horizontal = 16.dp))
+                FilterSwitchRow(
+                    icon = Icons.Rounded.AdminPanelSettings,
+                    iconTint = ShieldColors.Crimson,
+                    title = "Deinstallations- & Admin-Schutz",
+                    subtitle = "IMMER AN · sperrt Deinstallation & Aktive Apps",
+                    checked = true,
+                    locked = true,
+                    onCheckedChange = onToggleTamperGuard
+                )
+            }
         }
 
         // Upstream Adult-Blocking DNS selector
@@ -126,25 +171,26 @@ fun FilterTab(
             Text(
                 text = "UPSTREAM 18+-DNS-SERVER",
                 color = ShieldColors.TextMuted,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                modifier = Modifier.padding(top = 6.dp)
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp)
             )
         }
 
         items(UpstreamDnsProvider.entries.size) { index ->
             val provider = UpstreamDnsProvider.entries[index]
             val selected = state.upstreamDns == provider
+            val isRecommended = provider == UpstreamDnsProvider.CLOUDFLARE_FAMILY
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(ShieldColors.Surface)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (selected) ShieldColors.EmeraldSoft.copy(alpha = 0.55f) else ShieldColors.Surface)
                     .border(
                         width = 1.dp,
-                        color = if (selected) ShieldColors.Emerald else ShieldColors.Border,
-                        shape = RoundedCornerShape(14.dp)
+                        color = if (selected) ShieldColors.Emerald.copy(alpha = 0.7f) else ShieldColors.Border,
+                        shape = RoundedCornerShape(18.dp)
                     )
                     .clickable { onSelectDnsProvider(provider) }
                     .padding(14.dp),
@@ -152,22 +198,44 @@ fun FilterTab(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = if (selected) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked,
+                    imageVector = if (selected) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
                     contentDescription = null,
                     tint = if (selected) ShieldColors.Emerald else ShieldColors.TextMuted
                 )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = provider.displayName,
-                        color = ShieldColors.TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = provider.displayName,
+                            color = ShieldColors.TextPrimary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     Text(
                         text = provider.description,
                         color = ShieldColors.TextSecondary,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
                     )
+                    if (isRecommended) {
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(ShieldColors.Emerald.copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "EMPFOHLEN · YT-KOMMENTARE FREI",
+                                color = ShieldColors.Emerald,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -177,10 +245,10 @@ fun FilterTab(
             Text(
                 text = "EIGENE GESPERRTE WEBSITES",
                 color = ShieldColors.TextMuted,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp, start = 4.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(
@@ -191,9 +259,9 @@ fun FilterTab(
                 OutlinedTextField(
                     value = domainInput,
                     onValueChange = { domainInput = it },
-                    placeholder = { Text("z. B. beispiel.com", fontSize = 13.sp) },
+                    placeholder = { Text("z. B. beispiel.com", color = ShieldColors.TextMuted, fontSize = 13.sp) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = ShieldColors.Crimson,
                         unfocusedBorderColor = ShieldColors.Border,
@@ -212,10 +280,10 @@ fun FilterTab(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ShieldColors.Crimson),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(15.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Hinzufügen")
+                    Icon(Icons.Rounded.Add, contentDescription = "Hinzufügen", tint = Color.White)
                 }
             }
         }
@@ -234,10 +302,10 @@ fun FilterTab(
             Text(
                 text = "EIGENE GESPERRTE SUCHBEGRIFFE",
                 color = ShieldColors.TextMuted,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp, start = 4.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(
@@ -248,9 +316,9 @@ fun FilterTab(
                 OutlinedTextField(
                     value = keywordInput,
                     onValueChange = { keywordInput = it },
-                    placeholder = { Text("z. B. triggerwort (min. 3 Zeichen)", fontSize = 13.sp) },
+                    placeholder = { Text("z. B. triggerwort (min. 3 Zeichen)", color = ShieldColors.TextMuted, fontSize = 13.sp) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = ShieldColors.Crimson,
                         unfocusedBorderColor = ShieldColors.Border,
@@ -269,10 +337,10 @@ fun FilterTab(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ShieldColors.Crimson),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(15.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Hinzufügen")
+                    Icon(Icons.Rounded.Add, contentDescription = "Hinzufügen", tint = Color.White)
                 }
             }
         }
@@ -286,12 +354,14 @@ fun FilterTab(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(20.dp)) }
+        item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
 @Composable
-private fun FilterToggleCard(
+private fun FilterSwitchRow(
+    icon: ImageVector,
+    iconTint: Color,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -301,13 +371,24 @@ private fun FilterToggleCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(ShieldColors.Surface)
-            .border(1.dp, ShieldColors.Border, RoundedCornerShape(14.dp))
-            .padding(14.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iconTint.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(19.dp)
+            )
+        }
         Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -321,26 +402,29 @@ private fun FilterToggleCard(
                 )
                 if (locked) {
                     Icon(
-                        imageVector = Icons.Default.Lock,
+                        imageVector = Icons.Rounded.Lock,
                         contentDescription = null,
                         tint = ShieldColors.Amber,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
             Text(
                 text = subtitle,
-                color = ShieldColors.TextSecondary,
-                fontSize = 12.sp
+                color = ShieldColors.TextMuted,
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp
             )
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = ShieldColors.TextPrimary,
+                checkedThumbColor = Color.White,
                 checkedTrackColor = ShieldColors.Emerald,
-                uncheckedTrackColor = ShieldColors.SurfaceElevated
+                uncheckedThumbColor = ShieldColors.TextSecondary,
+                uncheckedTrackColor = ShieldColors.SurfaceElevated,
+                uncheckedBorderColor = ShieldColors.BorderStrong
             )
         )
     }
@@ -355,24 +439,25 @@ private fun CustomRuleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(ShieldColors.Surface)
-            .border(1.dp, ShieldColors.Border, RoundedCornerShape(12.dp))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .border(1.dp, ShieldColors.Border, RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = text,
             color = ShieldColors.TextPrimary,
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             fontWeight = FontWeight.Medium
         )
         IconButton(onClick = onRemove) {
             Icon(
-                imageVector = if (locked) Icons.Default.Lock else Icons.Default.Delete,
+                imageVector = if (locked) Icons.Rounded.Lock else Icons.Rounded.Delete,
                 contentDescription = "Entfernen",
-                tint = if (locked) ShieldColors.Amber else ShieldColors.Crimson
+                tint = if (locked) ShieldColors.Amber else ShieldColors.Crimson,
+                modifier = Modifier.size(19.dp)
             )
         }
     }
