@@ -2,7 +2,7 @@
   "version": "1.4.3",
   "downloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield.exe",
   "notes": "Geräte-Manager, Dienste, Ereignisanzeige, Aufgabenplanung, Registry & Installierte Apps bleiben für Problemlösung offen – nur Iron Shield selbst ist geschützt.",
-  "androidVersion": "1.5.0",
-  "androidDownloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.5.apk",
-  "androidNotes": "Komplettes OLED-Dark-UI-Redesign: neuer Header mit Live-Status-Pill, pulsierendes Schutz-Icon, gruppierte System-Karten, Segment-Haltezeit-Auswahl und modernisierte App-/Filter-Tabs."
+  "androidVersion": "1.5.2",
+  "androidDownloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.5.2.apk",
+  "androidNotes": "Fix für Unbekannte-Apps-Update-Menü, Opera GX Tab-Wechsler/Menü & harmlose Einstellungsseiten (blockiert nur noch Orte, an denen Iron Shield gestoppt/deinstalliert werden kann)."
 }

@@ -84,10 +84,20 @@ object BlocklistEngine {
     )
 
     private val INCOGNITO_INDICATORS = setOf(
-        "inkognito", "incognito", "privater tab", "private tab",
-        "privates surfen", "private browsing", "inprivate", "geheimer modus",
-        "secret mode", "du surfst im inkognitomodus", "you’ve gone incognito",
-        "you've gone incognito"
+        "du surfst im inkognitomodus",
+        "you’ve gone incognito",
+        "you've gone incognito",
+        "du nutzt einen privaten tab",
+        "dies ist ein privater tab",
+        "privates surfen ist aktiv",
+        "private browsing is on",
+        "you're in a private tab",
+        "you’re in a private tab",
+        "du befindest dich im geheimen modus",
+        "secret mode is turned on",
+        "you're browsing inprivate",
+        "you’re browsing inprivate",
+        "inprivate-browsen"
     )
 
     fun totalBuiltInRuleCount(): Int =

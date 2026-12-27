@@ -224,6 +224,8 @@ object AndroidAutoUpdater {
 
     fun openInstallUnknownAppsSettings(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Allow ONLY the "Install unknown apps" permission screen while self-updating
+            markSelfUpdateInProgress()
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
                 data = Uri.parse("package:${context.packageName}")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

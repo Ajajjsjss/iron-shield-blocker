@@ -113,8 +113,7 @@ class ShieldAccessibilityService : AccessibilityService() {
             "deaktivieren", "disable", "entfernen", "remove",
             "trennen", "disconnect", "vpn-profil löschen", "forget vpn",
             "bedienungshilfen", "eingabehilfe", "accessibility",
-            "geräteadministrator", "geräte-admin", "device admin",
-            "anhalten", "stopp", "stop"
+            "geräteadministrator", "geräte-admin", "device admin"
         )
 
         private val FGS_HEADER_KEYWORDS = listOf(
@@ -357,6 +356,22 @@ class ShieldAccessibilityService : AccessibilityService() {
                 !combined.contains("deaktivieren") &&
                 !combined.contains("disable")
 
+            // Allow ONLY the "Install unknown apps" toggle screen when triggered by our own updater
+            val isUnknownAppsPermissionPrompt = !isPackageInstaller &&
+                com.ironshield.blocker.update.AndroidAutoUpdater.isSelfUpdateWindowActive() &&
+                !isDeviceAdminScreen &&
+                !combined.contains("deinstallieren") &&
+                !combined.contains("uninstall") &&
+                !combined.contains("stopp erzwingen") &&
+                !combined.contains("force stop") &&
+                !combined.contains("speicher löschen") &&
+                !combined.contains("daten löschen") &&
+                !combined.contains("clear data") &&
+                (combined.contains("unbekannte apps") ||
+                    combined.contains("unknown apps") ||
+                    combined.contains("aus dieser quelle zulassen") ||
+                    combined.contains("allow from this source"))
+
             // Strict battery optimization whitelist dialog check (NEVER match App-Info!)
             val isBatteryWhitelistDialog = !batteryAlreadyIgnored &&
                 !isDeviceAdminScreen &&
@@ -370,15 +385,8 @@ class ShieldAccessibilityService : AccessibilityService() {
                     combined.contains("akkuverbrauch") ||
                     combined.contains("im hintergrund laufen lassen"))
 
-            if (!isActivatingDeviceAdmin && !isSelfUpdateInstallPrompt && !isBatteryWhitelistDialog) {
-                val isSettingsOrPlay = pkg == "com.android.settings" ||
-                    pkg == "com.samsung.android.settings" ||
-                    pkg == "com.android.vending" ||
-                    pkg.contains("security") ||
-                    pkg.contains("safecenter") ||
-                    pkg.contains("lool")
-
-                if (isPackageInstaller || hasSensitiveControl || isSettingsOrPlay) {
+            if (!isActivatingDeviceAdmin && !isSelfUpdateInstallPrompt && !isUnknownAppsPermissionPrompt && !isBatteryWhitelistDialog) {
+                if (isPackageInstaller || hasSensitiveControl) {
                     triggerBlock(
                         title = "Deinstallationsschutz aktiv",
                         subtitle = "Iron Shield kann nicht deinstalliert oder beendet werden.",
@@ -444,16 +452,9 @@ class ShieldAccessibilityService : AccessibilityService() {
             val isUrlOrSearchField = URL_VIEW_ID_HINTS.any { viewId.contains(it) } ||
                 node.className?.toString()?.contains("EditText", ignoreCase = true) == true
 
-            if (text.isNotEmpty()) {
-                val res = if (isUrlOrSearchField) {
-                    BlocklistEngine.shouldBlockUrlOrText(text, customDomains, customKeywords)
-                } else if (text.length in 4..140) {
-                    BlocklistEngine.shouldBlockUrlOrText(text, customDomains, customKeywords)
-                } else {
-                    null
-                }
-
-                if (res != null && res.blocked) {
+            if (text.isNotEmpty() && isUrlOrSearchField) {
+                val res = BlocklistEngine.shouldBlockUrlOrText(text, customDomains, customKeywords)
+                if (res.blocked) {
                     triggerBlock(
                         title = "18+-Inhalt blockiert",
                         subtitle = res.reason,
