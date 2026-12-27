@@ -9,47 +9,23 @@ import com.ironshield.blocker.data.ShieldPreferences
 import com.ironshield.blocker.vpn.ShieldVpnService
 
 /**
- * Handles device reboot and app update broadcasts:
- * - On app UPDATE (MY_PACKAGE_REPLACED): resets protection to inactive and stops VPN/Watchdog
- *   so the user manually re-activates protection after reviewing the update.
- * - On device REBOOT (BOOT_COMPLETED / QUICKBOOT_POWERON): automatically restores active protection.
+ * Always restores Iron Shield Watchdog & Local DNS VPN automatically after device reboot
+ * AND after every app update (MY_PACKAGE_REPLACED). Protection is permanent and never resets.
  */
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
-        Log.i("IronShieldBoot", "Received boot/update action: $action")
-
-        if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            resetProtectionAfterUpdate(context)
-            return
-        }
-
+        Log.i("IronShieldBoot", "Received boot/update action: $action – resuming permanent protection")
         ensureProtectionServicesRunning(context)
     }
 
     companion object {
-        fun resetProtectionAfterUpdate(context: Context) {
-            val appCtx = context.applicationContext
-            val prefs = ShieldPreferences.getInstance(appCtx)
-            prefs.resetProtectionForAppUpdate()
-
-            try {
-                ShieldVpnService.stop(appCtx)
-            } catch (_: Exception) {
-            }
-            try {
-                ShieldWatchdogService.stop(appCtx)
-            } catch (_: Exception) {
-            }
-            Log.i("IronShieldBoot", "Protection reset after app update – user must re-activate manually.")
-        }
-
         fun ensureProtectionServicesRunning(context: Context) {
             val appCtx = context.applicationContext
             val prefs = ShieldPreferences.getInstance(appCtx)
             val state = prefs.refreshState()
-            if (!state.isProtectionActive || state.isTemporarilyUnlocked) return
+            if (!state.isProtectionActive) return
 
             try {
                 if (!ShieldWatchdogService.isRunning) {

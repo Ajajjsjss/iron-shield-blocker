@@ -7,9 +7,7 @@ import com.ironshield.blocker.service.BootReceiver
 class IronShieldApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        val prefs = ShieldPreferences.getInstance(this)
-        if (prefs.checkAndResetIfUpdated(this)) {
-            BootReceiver.resetProtectionAfterUpdate(this)
-        }
+        ShieldPreferences.getInstance(this)
+        BootReceiver.ensureProtectionServicesRunning(this)
     }
 }

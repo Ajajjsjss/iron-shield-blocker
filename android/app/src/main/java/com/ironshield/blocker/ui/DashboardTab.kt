@@ -381,79 +381,32 @@ fun DashboardTab(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Primary CTA
-                if (!active) {
-                    Button(
-                        onClick = onActivateProtection,
-                        colors = ButtonDefaults.buttonColors(containerColor = ShieldColors.Emerald),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
+                // Primary Status Pill (permanent lock – no unlock button or timer)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(ShieldColors.EmeraldSoft)
+                        .border(1.dp, ShieldColors.Emerald.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                        .padding(vertical = 14.dp, horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = null,
-                            tint = Color(0xFF03140E),
-                            modifier = Modifier.size(20.dp)
+                            tint = ShieldColors.Emerald,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Schutz jetzt aktivieren",
-                            color = Color(0xFF03140E),
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                } else if (state.isHardcoreTimedLockActive) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(ShieldColors.AmberSoft)
-                            .border(1.dp, ShieldColors.Amber.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
-                            .padding(vertical = 12.dp, horizontal = 16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "AUSSCHALT-KNOPF GESPERRT",
-                                color = ShieldColors.Amber,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.sp
-                            )
-                            Text(
-                                text = SystemGuardUtils.formatDurationHuman(state.hardcoreRemainingMs),
-                                color = ShieldColors.TextPrimary,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                    }
-                } else if (!state.isTemporarilyUnlocked) {
-                    Button(
-                        onClick = onRequestUnlock,
-                        colors = ButtonDefaults.buttonColors(containerColor = ShieldColors.SurfaceElevated),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .border(1.dp, ShieldColors.Crimson.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.LockOpen,
-                            contentDescription = null,
-                            tint = ShieldColors.Crimson,
-                            modifier = Modifier.size(19.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Entsperren (${state.holdDurationSeconds / 60} Min. halten)",
-                            color = ShieldColors.TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            text = "DAUERHAFT GESPERRT · KEIN TIMER",
+                            color = ShieldColors.Emerald,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.8.sp
                         )
                     }
                 }

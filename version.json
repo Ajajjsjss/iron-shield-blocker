@@ -2,7 +2,7 @@
   "version": "1.4.3",
   "downloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield.exe",
   "notes": "Geräte-Manager, Dienste, Ereignisanzeige, Aufgabenplanung, Registry & Installierte Apps bleiben für Problemlösung offen – nur Iron Shield selbst ist geschützt.",
-  "androidVersion": "1.5.3",
-  "androidDownloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.5.3.apk",
-  "androidNotes": "Nach jedem App-Update wird der Schutz automatisch pausiert, damit du ihn manuell neu aktivierst (alle Einstellungen/Apps bleiben erhalten). Normaler Handy-Neustart reaktiviert den Schutz weiterhin automatisch."
+  "androidVersion": "1.6.0",
+  "androidDownloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.6.0.apk",
+  "androidNotes": "Dauerhafter Lock ohne Timer, ohne Entsperr-Button und ohne Update-Reset: Schutz bleibt auch nach jedem App-Update und Neustart aktiv."
 }

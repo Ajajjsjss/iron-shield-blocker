@@ -143,11 +143,9 @@ class ShieldAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         prefs = ShieldPreferences.getInstance(this)
         isRunning = true
-        if (prefs.checkAndResetIfUpdated(this)) {
-            com.ironshield.blocker.service.BootReceiver.resetProtectionAfterUpdate(this)
-        }
+        com.ironshield.blocker.service.BootReceiver.ensureProtectionServicesRunning(this)
         startServiceGuardianLoop()
-        Log.i(TAG, "Iron Shield Accessibility Service connected")
+        Log.i(TAG, "Iron Shield Accessibility Service connected – permanent lock active")
     }
 
     override fun onDestroy() {

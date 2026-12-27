@@ -98,15 +98,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         prefs = ShieldPreferences.getInstance(this)
         requestNotificationPermissionIfNeeded()
-
-        if (prefs.checkAndResetIfUpdated(this)) {
-            com.ironshield.blocker.service.BootReceiver.resetProtectionAfterUpdate(this)
-            Toast.makeText(
-                this,
-                "Update installiert! Bitte aktiviere den Schutz jetzt wieder manuell.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
+        com.ironshield.blocker.service.BootReceiver.ensureProtectionServicesRunning(this)
 
         setContent {
             IronShieldTheme {
@@ -118,6 +110,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         prefs.refreshState()
+        com.ironshield.blocker.service.BootReceiver.ensureProtectionServicesRunning(this)
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -258,19 +251,11 @@ class MainActivity : ComponentActivity() {
         }
 
         fun promptHoldToUnlock(reason: String, afterUnlock: (() -> Unit)? = null) {
-            if (state.isHardcoreTimedLockActive) {
-                Toast.makeText(
-                    this@MainActivity,
-                    "Hardcore-Zeitsperre aktiv! Noch ${
-                        SystemGuardUtils.formatDurationHuman(state.hardcoreRemainingMs)
-                    } gesperrt.",
-                    Toast.LENGTH_LONG
-                ).show()
-                return
-            }
-            holdDialogReason = reason
-            onHoldCompletedAction = afterUnlock
-            showHoldDialog = true
+            Toast.makeText(
+                this@MainActivity,
+                "Dauerhaft gesperrt: Der Schutz kann nicht deaktiviert oder entsperrt werden.",
+                Toast.LENGTH_LONG
+            ).show()
         }
 
         if (showHoldDialog) {

@@ -129,17 +129,11 @@ class ShieldPreferences(context: Context) {
         refreshState()
     }
 
-    fun isProtectionActive(): Boolean = prefs.getBoolean(KEY_PROTECTION_ACTIVE, false)
+    fun isProtectionActive(): Boolean = true
 
-    fun isTemporarilyUnlocked(): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        return temporaryUnlockUntilElapsedMs > now
-    }
+    fun isTemporarilyUnlocked(): Boolean = false
 
-    fun getTemporaryUnlockRemainingMs(): Long {
-        val remaining = temporaryUnlockUntilElapsedMs - SystemClock.elapsedRealtime()
-        return if (remaining > 0L) remaining else 0L
-    }
+    fun getTemporaryUnlockRemainingMs(): Long = 0L
 
     /**
      * Computes remaining Hardcore Timed Lockout duration using BOTH wall clock and monotonic
@@ -202,15 +196,9 @@ class ShieldPreferences(context: Context) {
     }
 
     /**
-     * Grants a temporary 3-minute unlock window ONLY after the continuous hold completed
-     * and no Hardcore Timed Lockout is active.
+     * Protection is permanently locked once enabled – no timer, no unlock window, no update reset.
      */
-    fun grantTemporaryUnlockWindow(): Boolean {
-        if (getHardcoreRemainingMs() > 0L) return false
-        temporaryUnlockUntilElapsedMs = SystemClock.elapsedRealtime() + UNLOCK_WINDOW_MS
-        refreshState()
-        return true
-    }
+    fun grantTemporaryUnlockWindow(): Boolean = false
 
     fun relockImmediately() {
         temporaryUnlockUntilElapsedMs = 0L
@@ -218,66 +206,9 @@ class ShieldPreferences(context: Context) {
     }
 
     /**
-     * Resets active protection after an app update (MY_PACKAGE_REPLACED or versionCode bump)
-     * so the user explicitly re-activates protection after every update.
-     * Preserves blocked apps, custom domains/keywords, DNS choice, and hold duration.
+     * Protection can never be deactivated once active.
      */
-    fun resetProtectionForAppUpdate() {
-        temporaryUnlockUntilElapsedMs = 0L
-        prefs.edit()
-            .putBoolean(KEY_PROTECTION_ACTIVE, false)
-            .putLong(KEY_HARDCORE_UNTIL_WALL, 0L)
-            .putLong(KEY_HARDCORE_REMAINING_ANCHOR, 0L)
-            .putLong(KEY_HARDCORE_ELAPSED_ANCHOR, 0L)
-            .putLong(KEY_PROTECTION_STARTED_AT, 0L)
-            .apply()
-        refreshState()
-    }
-
-    /**
-     * Checks whether the installed APK versionCode increased since last launch.
-     * If so, resets protection to inactive so the user re-activates it manually.
-     */
-    fun checkAndResetIfUpdated(context: Context): Boolean {
-        val currentVersionCode = try {
-            val pi = context.packageManager.getPackageInfo(context.packageName, 0)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                pi.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                pi.versionCode.toLong()
-            }
-        } catch (_: Exception) {
-            return false
-        }
-
-        val lastSeen = prefs.getLong("last_seen_version_code", -1L)
-        if (lastSeen == -1L) {
-            prefs.edit().putLong("last_seen_version_code", currentVersionCode).apply()
-            return false
-        }
-        if (currentVersionCode > lastSeen) {
-            prefs.edit().putLong("last_seen_version_code", currentVersionCode).apply()
-            resetProtectionForAppUpdate()
-            return true
-        }
-        return false
-    }
-
-    /**
-     * Can only disable protection if currently unlocked (or already inactive) and not in Hardcore Lock.
-     */
-    fun deactivateProtection(): Boolean {
-        if (getHardcoreRemainingMs() > 0L) return false
-        if (isProtectionActive() && !isTemporarilyUnlocked()) return false
-        temporaryUnlockUntilElapsedMs = 0L
-        prefs.edit()
-            .putBoolean(KEY_PROTECTION_ACTIVE, false)
-            .putLong(KEY_PROTECTION_STARTED_AT, 0L)
-            .apply()
-        refreshState()
-        return true
-    }
+    fun deactivateProtection(): Boolean = false
 
     fun startHardcoreTimedLock(durationMs: Long) {
         val safeDuration = durationMs.coerceAtLeast(60_000L)
