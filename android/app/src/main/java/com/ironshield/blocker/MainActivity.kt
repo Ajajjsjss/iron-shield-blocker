@@ -99,6 +99,15 @@ class MainActivity : ComponentActivity() {
         prefs = ShieldPreferences.getInstance(this)
         requestNotificationPermissionIfNeeded()
 
+        if (prefs.checkAndResetIfUpdated(this)) {
+            com.ironshield.blocker.service.BootReceiver.resetProtectionAfterUpdate(this)
+            Toast.makeText(
+                this,
+                "Update installiert! Bitte aktiviere den Schutz jetzt wieder manuell.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
         setContent {
             IronShieldTheme {
                 IronShieldMainScreen()

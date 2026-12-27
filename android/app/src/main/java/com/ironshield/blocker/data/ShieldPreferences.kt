@@ -218,6 +218,53 @@ class ShieldPreferences(context: Context) {
     }
 
     /**
+     * Resets active protection after an app update (MY_PACKAGE_REPLACED or versionCode bump)
+     * so the user explicitly re-activates protection after every update.
+     * Preserves blocked apps, custom domains/keywords, DNS choice, and hold duration.
+     */
+    fun resetProtectionForAppUpdate() {
+        temporaryUnlockUntilElapsedMs = 0L
+        prefs.edit()
+            .putBoolean(KEY_PROTECTION_ACTIVE, false)
+            .putLong(KEY_HARDCORE_UNTIL_WALL, 0L)
+            .putLong(KEY_HARDCORE_REMAINING_ANCHOR, 0L)
+            .putLong(KEY_HARDCORE_ELAPSED_ANCHOR, 0L)
+            .putLong(KEY_PROTECTION_STARTED_AT, 0L)
+            .apply()
+        refreshState()
+    }
+
+    /**
+     * Checks whether the installed APK versionCode increased since last launch.
+     * If so, resets protection to inactive so the user re-activates it manually.
+     */
+    fun checkAndResetIfUpdated(context: Context): Boolean {
+        val currentVersionCode = try {
+            val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                pi.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                pi.versionCode.toLong()
+            }
+        } catch (_: Exception) {
+            return false
+        }
+
+        val lastSeen = prefs.getLong("last_seen_version_code", -1L)
+        if (lastSeen == -1L) {
+            prefs.edit().putLong("last_seen_version_code", currentVersionCode).apply()
+            return false
+        }
+        if (currentVersionCode > lastSeen) {
+            prefs.edit().putLong("last_seen_version_code", currentVersionCode).apply()
+            resetProtectionForAppUpdate()
+            return true
+        }
+        return false
+    }
+
+    /**
      * Can only disable protection if currently unlocked (or already inactive) and not in Hardcore Lock.
      */
     fun deactivateProtection(): Boolean {
