@@ -3,6 +3,6 @@
 18+ Content Blocker, Extra App Blocker, Permanent Lock (no timer/unlock/update reset on Android), Auto-Updates, and Uninstall, Device-Admin & Active-Apps Protection.
 
 ## Direkter Download
-- **Android APK (v1.6.0 – Dauerhafter Lock):** [Iron-Shield-v1.6.0.apk](https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.6.0.apk)
+- **Android APK (v1.6.1):** [Iron-Shield-v1.6.1.apk](https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.6.1.apk)
 - **Windows Installer & Updater (Empfohlen):** [IronShield-Setup.exe](https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield-Setup.exe)
-- **Windows Standalone EXE (v1.4.3):** [IronShield.exe](https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield.exe)
+- **Windows Standalone EXE (v1.4.4):** [IronShield.exe](https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield.exe)

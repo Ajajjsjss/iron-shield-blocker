@@ -100,6 +100,19 @@ object BlocklistEngine {
         "inprivate-browsen"
     )
 
+    // Explicitly allowlisted non-adult domains (bypass 18+ keyword rules & Cloudflare Family malware false-positives)
+    val ALLOWED_DOMAINS: Set<String> = setOf(
+        "repack-games.com",
+        "repackgames.com",
+        "online-fix.me"
+    )
+
+    fun isAllowedDomain(rawDomain: String): Boolean {
+        val domain = normalizeDomain(rawDomain)
+        if (domain.isEmpty()) return false
+        return matchesDomainSet(domain, ALLOWED_DOMAINS)
+    }
+
     fun totalBuiltInRuleCount(): Int =
         BUILT_IN_DOMAINS.size + BUILT_IN_KEYWORDS.size + ADULT_TLDS.size
 
@@ -123,6 +136,10 @@ object BlocklistEngine {
     ): BlockResult {
         val domain = normalizeDomain(rawDomain)
         if (domain.isEmpty() || !domain.contains(".")) {
+            return BlockResult(false)
+        }
+
+        if (isAllowedDomain(domain)) {
             return BlockResult(false)
         }
 

@@ -92,12 +92,29 @@ public static class HostsAndDnsGuard
         )
     };
 
+    private static readonly string[] AllowlistedGameHosts =
+    [
+        "repack-games.com", "www.repack-games.com",
+        "repackgames.com", "www.repackgames.com",
+        "online-fix.me", "www.online-fix.me"
+    ];
+
+    private static readonly HttpClient DohClient = new()
+    {
+        Timeout = TimeSpan.FromSeconds(4)
+    };
+
+    private static Dictionary<string, string> _cachedAllowlistIps = new(StringComparer.OrdinalIgnoreCase);
+    private static long _lastAllowlistRefreshTick = -999_999_999L;
+
     public static void ApplyHostsBlock(IEnumerable<string> customDomains, bool enforceSafeSearch = true)
     {
         try
         {
             var path = HostsFilePath;
             if (!File.Exists(path)) return;
+
+            RefreshAllowlistIpsIfNeeded();
 
             File.SetAttributes(path, FileAttributes.Normal);
 
@@ -108,7 +125,8 @@ public static class HostsAndDnsGuard
             foreach (var d in customDomains)
             {
                 var norm = BlocklistEngine.NormalizeDomain(d);
-                if (!string.IsNullOrEmpty(norm)) allDomains.Add(norm);
+                if (!string.IsNullOrEmpty(norm) && !BlocklistEngine.IsAllowedDomain(norm))
+                    allDomains.Add(norm);
             }
 
             var sb = new StringBuilder();
@@ -116,6 +134,15 @@ public static class HostsAndDnsGuard
                 sb.AppendLine(line);
 
             sb.AppendLine(StartMarker);
+
+            if (_cachedAllowlistIps.Count > 0)
+            {
+                sb.AppendLine("# Allowlisted domains (bypass Cloudflare Family false-positives)");
+                foreach (var kv in _cachedAllowlistIps.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    sb.AppendLine($"{kv.Value} {kv.Key}");
+                }
+            }
 
             if (enforceSafeSearch)
             {
@@ -161,6 +188,59 @@ public static class HostsAndDnsGuard
         {
             // Ignore if not elevated during dev/test
         }
+    }
+
+    private static void RefreshAllowlistIpsIfNeeded()
+    {
+        var now = Environment.TickCount64;
+        if (_cachedAllowlistIps.Count > 0 && now - _lastAllowlistRefreshTick < 900_000L) // 15 min cache
+            return;
+
+        _lastAllowlistRefreshTick = now;
+        var updated = new Dictionary<string, string>(_cachedAllowlistIps, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var host in AllowlistedGameHosts)
+        {
+            var ip = ResolveViaUnfilteredDoh(host);
+            if (!string.IsNullOrEmpty(ip) && ip != "0.0.0.0")
+            {
+                updated[host] = ip;
+            }
+        }
+
+        _cachedAllowlistIps = updated;
+    }
+
+    private static string? ResolveViaUnfilteredDoh(string host)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"https://cloudflare-dns.com/dns-query?name={Uri.EscapeDataString(host)}&type=A"
+            );
+            req.Headers.Accept.ParseAdd("application/dns-json");
+            using var resp = DohClient.Send(req);
+            if (!resp.IsSuccessStatusCode) return null;
+            using var stream = resp.Content.ReadAsStream();
+            using var doc = System.Text.Json.JsonDocument.Parse(stream);
+            if (!doc.RootElement.TryGetProperty("Answer", out var answers)) return null;
+            foreach (var ans in answers.EnumerateArray())
+            {
+                if (ans.TryGetProperty("type", out var t) && t.GetInt32() == 1 &&
+                    ans.TryGetProperty("data", out var data))
+                {
+                    var ipStr = data.GetString();
+                    if (!string.IsNullOrEmpty(ipStr) && IPAddress.TryParse(ipStr, out _))
+                        return ipStr;
+                }
+            }
+        }
+        catch
+        {
+            // Ignore transient offline failures
+        }
+        return null;
     }
 
     public static void RemoveHostsBlock()

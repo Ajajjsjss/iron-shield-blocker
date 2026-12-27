@@ -81,6 +81,20 @@ public static class BlocklistEngine
         "private browsing", "private window", "tor browser", "geheimes fenster"
     ];
 
+    public static readonly HashSet<string> AllowedDomains = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "repack-games.com",
+        "repackgames.com",
+        "online-fix.me"
+    };
+
+    public static bool IsAllowedDomain(string rawDomain)
+    {
+        var domain = NormalizeDomain(rawDomain);
+        if (string.IsNullOrEmpty(domain)) return false;
+        return MatchesDomainSet(domain, AllowedDomains);
+    }
+
     public static int TotalBuiltInRuleCount =>
         BuiltInDomains.Count + BuiltInKeywords.Count + AdultTlds.Length;
 
@@ -105,6 +119,9 @@ public static class BlocklistEngine
     {
         var domain = NormalizeDomain(rawDomain);
         if (string.IsNullOrEmpty(domain) || !domain.Contains('.'))
+            return new BlockResult(false);
+
+        if (IsAllowedDomain(domain))
             return new BlockResult(false);
 
         foreach (var tld in AdultTlds)

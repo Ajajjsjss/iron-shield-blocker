@@ -235,6 +235,16 @@ class ShieldVpnService : VpnService() {
             }
         }
 
+        if (BlocklistEngine.isAllowedDomain(request.domainName)) {
+            val allowedResponse = forwardDnsQuery(request.dnsPayload, "1.1.1.1")
+                ?: forwardDnsQuery(request.dnsPayload, "1.0.0.1")
+            if (allowedResponse != null) {
+                val responsePacket = DnsPacketProcessor.buildResponsePacket(request, allowedResponse)
+                writePacketToTun(tunOut, responsePacket)
+            }
+            return
+        }
+
         // Forward to Adult-Blocking Upstream DNS (e.g. Cloudflare Family 1.1.1.3)
         val provider = currentState.upstreamDns
         val upstreamResponse = forwardDnsQuery(request.dnsPayload, provider.primaryIp)
