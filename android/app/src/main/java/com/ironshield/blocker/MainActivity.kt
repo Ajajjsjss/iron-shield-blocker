@@ -351,21 +351,19 @@ class MainActivity : ComponentActivity() {
                         onBlockApp = { pkg ->
                             prefs.addBlockedPackage(pkg)
                         },
-                        onUnblockAppAttempt = { pkg ->
-                            if (!prefs.removeBlockedPackage(pkg)) {
-                                promptHoldToUnlock("App-Sperre aufheben") {
-                                    prefs.removeBlockedPackage(pkg)
-                                }
-                            }
+                        onUnblockAppAttempt = {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Dauerhaft gesperrt: Blockierte Apps können in der App nicht mehr entblockt werden.",
+                                Toast.LENGTH_LONG
+                            ).show()
                         },
-                        onStartAppPass = { pkg ->
-                            if (prefs.startAppTempPass(pkg)) {
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    "Für 3 Min. freigegeben.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
+                        onStartAppPass = {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Dauerhaft gesperrt: Temporäre Freigaben sind deaktiviert.",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     )
 

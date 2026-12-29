@@ -127,7 +127,7 @@ fun AppBlockerTab(
                     letterSpacing = (-0.4).sp
                 )
                 Text(
-                    text = "Jeweils 3 Min. freigeben (18+-Schutz bleibt immer an)",
+                    text = "Gesperrte Apps sind dauerhaft blockiert & nicht entblockbar",
                     color = ShieldColors.TextMuted,
                     fontSize = 11.5.sp
                 )
@@ -370,36 +370,19 @@ private fun AppItemRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                if (hasActivePass) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(ShieldColors.Emerald.copy(alpha = 0.2f))
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = "Frei: ${SystemGuardUtils.formatDurationHuman(passRemainingMs)}",
-                            color = ShieldColors.Emerald,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(ShieldColors.EmeraldSoft)
-                            .border(1.dp, ShieldColors.Emerald.copy(alpha = 0.55f), CircleShape)
-                            .clickable { onStartPass() }
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = "3 Min. freigeben",
-                            color = ShieldColors.Emerald,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ShieldColors.AmberSoft)
+                        .border(1.dp, ShieldColors.Amber.copy(alpha = 0.45f), CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "Dauerhaft gesperrt",
+                        color = ShieldColors.Amber,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

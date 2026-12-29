@@ -298,14 +298,7 @@ class ShieldPreferences(context: Context) {
         refreshState()
     }
 
-    fun removeBlockedPackage(packageName: String): Boolean {
-        if (isProtectionActive() && !isTemporarilyUnlocked()) return false
-        val updated = getBlockedPackages().toMutableSet()
-        updated.remove(packageName)
-        prefs.edit().putStringSet(KEY_BLOCKED_PACKAGES, updated).apply()
-        refreshState()
-        return true
-    }
+    fun removeBlockedPackage(packageName: String): Boolean = false
 
     fun getBlockedPackages(): Set<String> =
         prefs.getStringSet(KEY_BLOCKED_PACKAGES, emptySet())?.toSet() ?: emptySet()
@@ -366,43 +359,13 @@ class ShieldPreferences(context: Context) {
         refreshState()
     }
 
-    fun startAppTempPass(packageName: String): Boolean {
-        if (packageName !in getBlockedPackages()) return false
-        if (getAppPassRemainingMs(packageName) > 0L) return false
+    fun startAppTempPass(packageName: String): Boolean = false
 
-        val nowWall = System.currentTimeMillis()
-        val nowElapsed = SystemClock.elapsedRealtime()
-        val passUntilWall = nowWall + APP_PASS_DURATION_MS
-
-        appPassUntilElapsedMap[packageName] = nowElapsed + APP_PASS_DURATION_MS
-        appCooldownUntilElapsedMap.remove(packageName)
-
-        prefs.edit()
-            .putLong(KEY_APP_PASS_PREFIX + packageName, passUntilWall)
-            .remove(KEY_APP_COOLDOWN_PREFIX + packageName)
-            .apply()
-        refreshState()
-        return true
-    }
-
-    fun getAppPassRemainingMs(packageName: String): Long {
-        val wallUntil = prefs.getLong(KEY_APP_PASS_PREFIX + packageName, 0L)
-        val nowWall = System.currentTimeMillis()
-        val nowElapsed = SystemClock.elapsedRealtime()
-
-        val wallRem = (wallUntil - nowWall).coerceAtLeast(0L)
-        val elapsedUntil = appPassUntilElapsedMap[packageName] ?: 0L
-        val monoRem = if (elapsedUntil > 0L) (elapsedUntil - nowElapsed).coerceAtLeast(0L) else wallRem
-
-        // Take MIN so turning phone clock backward cannot extend a 3-min pass
-        return if (elapsedUntil > 0L) minOf(wallRem, monoRem) else wallRem
-    }
+    fun getAppPassRemainingMs(packageName: String): Long = 0L
 
     fun getAppCooldownRemainingMs(packageName: String): Long = 0L
 
-    fun isAppTemporarilyAllowed(packageName: String): Boolean {
-        return getAppPassRemainingMs(packageName) > 0L
-    }
+    fun isAppTemporarilyAllowed(packageName: String): Boolean = false
 
     private fun readState(): ShieldState {
         val blocked = getBlockedPackages()

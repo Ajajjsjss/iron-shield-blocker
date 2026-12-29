@@ -193,19 +193,18 @@ class ShieldAccessibilityService : AccessibilityService() {
             Log.w(TAG, "Guardian restart failed: ${e.message}")
         }
 
-        // Kick out immediately if a 3-minute pass expires while the user is still inside the app
+        // Kick out immediately if a blocked app is currently in foreground
         try {
             val activePkg = rootInActiveWindow?.packageName?.toString()
             if (activePkg != null && activePkg != packageName &&
-                activePkg in state.blockedPackages &&
-                !prefs.isAppTemporarilyAllowed(activePkg)
+                activePkg in state.blockedPackages
             ) {
                 val appLabel = resolveAppLabel(activePkg)
                 triggerBlock(
-                    title = "3 Minuten abgelaufen",
-                    subtitle = "$appLabel wurde wieder gesperrt.",
-                    detail = "Deine 3 Minuten sind um! Du kannst die App in Iron Shield wieder für 3 Minuten freigeben.",
-                    loggedItem = "App-Pause abgelaufen: $appLabel",
+                    title = "App dauerhaft blockiert",
+                    subtitle = "$appLabel ist in Iron Shield gesperrt.",
+                    detail = "Blockierte Apps können in Iron Shield nicht mehr entblockt oder freigegeben werden.",
+                    loggedItem = "App: $appLabel",
                     pressBackFirst = false
                 )
             }
@@ -235,14 +234,13 @@ class ShieldAccessibilityService : AccessibilityService() {
         // Remaining blockers require active protection
         if (!state.isProtectionActive) return
 
-        // 2. Extra App Blocker (respects optional 3-min temporary pass per app;
-        // 18+ DNS filter, browser filter & uninstall guard ALWAYS stay active!)
-        if (pkg in state.blockedPackages && !prefs.isAppTemporarilyAllowed(pkg)) {
+        // 2. Extra App Blocker (permanently locked – no unblock or temporary pass!)
+        if (pkg in state.blockedPackages) {
             val appLabel = resolveAppLabel(pkg)
             triggerBlock(
-                title = "App blockiert",
+                title = "App dauerhaft blockiert",
                 subtitle = "$appLabel ist in Iron Shield gesperrt.",
-                detail = "Du kannst diese App in Iron Shield für jeweils 3 Minuten freigeben.",
+                detail = "Blockierte Apps können in Iron Shield nicht mehr entblockt oder freigegeben werden.",
                 loggedItem = "App: $appLabel",
                 pressBackFirst = false
             )
