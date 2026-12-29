@@ -201,18 +201,10 @@ class ShieldAccessibilityService : AccessibilityService() {
                 !prefs.isAppTemporarilyAllowed(activePkg)
             ) {
                 val appLabel = resolveAppLabel(activePkg)
-                val cooldownMs = prefs.getAppCooldownRemainingMs(activePkg)
-                val detailMsg = if (cooldownMs > 0L) {
-                    "Deine 3 Minuten sind um! 1-Minuten-Pause: Noch ${
-                        com.ironshield.blocker.util.SystemGuardUtils.formatDurationHuman(cooldownMs)
-                    } warten."
-                } else {
-                    "Deine 3 Minuten sind um! Du kannst die App gleich wieder freigeben."
-                }
                 triggerBlock(
                     title = "3 Minuten abgelaufen",
                     subtitle = "$appLabel wurde wieder gesperrt.",
-                    detail = detailMsg,
+                    detail = "Deine 3 Minuten sind um! Du kannst die App in Iron Shield wieder für 3 Minuten freigeben.",
                     loggedItem = "App-Pause abgelaufen: $appLabel",
                     pressBackFirst = false
                 )
@@ -243,22 +235,14 @@ class ShieldAccessibilityService : AccessibilityService() {
         // Remaining blockers require active protection
         if (!state.isProtectionActive) return
 
-        // 2. Extra App Blocker (respects optional 3-min temporary pass per app with 1-min cooldown;
+        // 2. Extra App Blocker (respects optional 3-min temporary pass per app;
         // 18+ DNS filter, browser filter & uninstall guard ALWAYS stay active!)
         if (pkg in state.blockedPackages && !prefs.isAppTemporarilyAllowed(pkg)) {
             val appLabel = resolveAppLabel(pkg)
-            val cooldownMs = prefs.getAppCooldownRemainingMs(pkg)
-            val detailMsg = if (cooldownMs > 0L) {
-                "1-Minuten-Pause aktiv: Noch ${
-                    com.ironshield.blocker.util.SystemGuardUtils.formatDurationHuman(cooldownMs)
-                } warten, bevor du wieder 3 Min. freigeben kannst."
-            } else {
-                "Du kannst diese App in Iron Shield für jeweils 3 Minuten freigeben (danach 1 Min. Pause)."
-            }
             triggerBlock(
                 title = "App blockiert",
                 subtitle = "$appLabel ist in Iron Shield gesperrt.",
-                detail = detailMsg,
+                detail = "Du kannst diese App in Iron Shield für jeweils 3 Minuten freigeben.",
                 loggedItem = "App: $appLabel",
                 pressBackFirst = false
             )
@@ -544,21 +528,6 @@ class ShieldAccessibilityService : AccessibilityService() {
 
         prefs.recordBlockedAttempt(loggedItem)
 
-        if (pressBackFirst) {
-            performGlobalAction(GLOBAL_ACTION_BACK)
-        }
-        performGlobalAction(GLOBAL_ACTION_HOME)
-
-        if (lockScreenToo) {
-            try {
-                val dpm = getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
-                if (dpm != null && dpm.isAdminActive(com.ironshield.blocker.admin.ShieldDeviceAdminReceiver.getComponentName(this))) {
-                    dpm.lockNow()
-                }
-            } catch (_: Exception) {
-            }
-        }
-
         val intent = Intent(this, BlockedOverlayActivity::class.java).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -569,10 +538,35 @@ class ShieldAccessibilityService : AccessibilityService() {
             putExtra(BlockedOverlayActivity.EXTRA_SUBTITLE, subtitle)
             putExtra(BlockedOverlayActivity.EXTRA_DETAIL, detail)
         }
-        try {
-            startActivity(intent)
-        } catch (e: Exception) {
-            Log.e(TAG, "Could not launch BlockedOverlayActivity: ${e.message}")
+
+        if (lockScreenToo) {
+            if (pressBackFirst) {
+                performGlobalAction(GLOBAL_ACTION_BACK)
+            }
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            try {
+                val dpm = getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
+                if (dpm != null && dpm.isAdminActive(com.ironshield.blocker.admin.ShieldDeviceAdminReceiver.getComponentName(this))) {
+                    dpm.lockNow()
+                }
+            } catch (_: Exception) {
+            }
+            return
+        }
+
+        val launchOverlay = Runnable {
+            try {
+                startActivity(intent)
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not launch BlockedOverlayActivity: ${e.message}")
+            }
+        }
+
+        if (pressBackFirst) {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(launchOverlay, 120L)
+        } else {
+            android.os.Handler(android.os.Looper.getMainLooper()).post(launchOverlay)
         }
     }
 

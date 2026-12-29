@@ -57,7 +57,17 @@ class BlockedOverlayActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         renderFromIntent(intent)
+    }
+
+    private fun navigateToHome() {
+        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        startActivity(homeIntent)
+        finish()
     }
 
     private fun renderFromIntent(intent: Intent?) {
@@ -65,20 +75,22 @@ class BlockedOverlayActivity : ComponentActivity() {
         val subtitle = intent?.getStringExtra(EXTRA_SUBTITLE) ?: "Dieser Inhalt ist durch Iron Shield gesperrt."
         val detail = intent?.getStringExtra(EXTRA_DETAIL) ?: "Bleib stark und fokussiert."
 
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : androidx.activity.OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    navigateToHome()
+                }
+            }
+        )
+
         setContent {
             IronShieldTheme {
                 BlockedScreenContent(
                     title = title,
                     subtitle = subtitle,
                     detail = detail,
-                    onGoHome = {
-                        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                            addCategory(Intent.CATEGORY_HOME)
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                        }
-                        startActivity(homeIntent)
-                        finish()
-                    },
+                    onGoHome = { navigateToHome() },
                     onOpenIronShield = {
                         startActivity(
                             Intent(this, MainActivity::class.java).apply {

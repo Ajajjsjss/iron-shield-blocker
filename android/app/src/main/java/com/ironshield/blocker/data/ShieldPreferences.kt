@@ -80,7 +80,7 @@ class ShieldPreferences(context: Context) {
         const val MAX_HOLD_SECONDS = 1800 // Up to 30 minutes in Hardcore mode
         const val UNLOCK_WINDOW_MS = 180_000L // 3-minute admin window after 5-min hold
         const val APP_PASS_DURATION_MS = 180_000L // 3-minute temporary pass per blocked app
-        const val APP_PASS_COOLDOWN_MS = 60_000L // 1-minute cooldown after each 3-min pass
+        const val APP_PASS_COOLDOWN_MS = 0L // No cooldown after each 3-min pass
 
         private const val PREFS_NAME = "ironshield_prefs_v1"
         private const val KEY_PROTECTION_ACTIVE = "protection_active"
@@ -369,19 +369,17 @@ class ShieldPreferences(context: Context) {
     fun startAppTempPass(packageName: String): Boolean {
         if (packageName !in getBlockedPackages()) return false
         if (getAppPassRemainingMs(packageName) > 0L) return false
-        if (getAppCooldownRemainingMs(packageName) > 0L) return false
 
         val nowWall = System.currentTimeMillis()
         val nowElapsed = SystemClock.elapsedRealtime()
         val passUntilWall = nowWall + APP_PASS_DURATION_MS
-        val cooldownUntilWall = passUntilWall + APP_PASS_COOLDOWN_MS
 
         appPassUntilElapsedMap[packageName] = nowElapsed + APP_PASS_DURATION_MS
-        appCooldownUntilElapsedMap[packageName] = nowElapsed + APP_PASS_DURATION_MS + APP_PASS_COOLDOWN_MS
+        appCooldownUntilElapsedMap.remove(packageName)
 
         prefs.edit()
             .putLong(KEY_APP_PASS_PREFIX + packageName, passUntilWall)
-            .putLong(KEY_APP_COOLDOWN_PREFIX + packageName, cooldownUntilWall)
+            .remove(KEY_APP_COOLDOWN_PREFIX + packageName)
             .apply()
         refreshState()
         return true
@@ -400,21 +398,7 @@ class ShieldPreferences(context: Context) {
         return if (elapsedUntil > 0L) minOf(wallRem, monoRem) else wallRem
     }
 
-    fun getAppCooldownRemainingMs(packageName: String): Long {
-        if (getAppPassRemainingMs(packageName) > 0L) return 0L
-        val wallUntil = prefs.getLong(KEY_APP_COOLDOWN_PREFIX + packageName, 0L)
-        if (wallUntil <= 0L) return 0L
-
-        val nowWall = System.currentTimeMillis()
-        val nowElapsed = SystemClock.elapsedRealtime()
-
-        val wallRem = (wallUntil - nowWall).coerceAtLeast(0L)
-        val elapsedUntil = appCooldownUntilElapsedMap[packageName] ?: 0L
-        val monoRem = if (elapsedUntil > 0L) (elapsedUntil - nowElapsed).coerceAtLeast(0L) else wallRem
-
-        // Take MAX so advancing phone clock cannot skip the 1-min cooldown
-        return if (elapsedUntil > 0L) maxOf(wallRem, monoRem) else wallRem
-    }
+    fun getAppCooldownRemainingMs(packageName: String): Long = 0L
 
     fun isAppTemporarilyAllowed(packageName: String): Boolean {
         return getAppPassRemainingMs(packageName) > 0L

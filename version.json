@@ -2,7 +2,7 @@
   "version": "1.4.4",
   "downloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield.exe",
   "notes": "Erlaubt repack-games.com, repackgames.com und online-fix.me über ungefiltertes Cloudflare DoH in hosts (umgeht 1.1.1.3 Fehlblockierungen). 18+-Schutz bleibt 100 % aktiv.",
-  "androidVersion": "1.6.2",
-  "androidDownloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.6.2.apk",
-  "androidNotes": "Extra App-Blocker: Blockierte Apps jeweils für 3 Min. freigeben mit 1 Min. Pause danach. 18+-Filter, DNS, Deinstallations- & Admin-Schutz bleiben dauerhaft an."
+  "androidVersion": "1.6.3",
+  "androidDownloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.6.3.apk",
+  "androidNotes": "1-Minuten-Cooldown nach 3-Minuten-App-Freigabe entfernt. Sperrbildschirm (BlockedOverlayActivity) wird jetzt zuverlässig angezeigt und schließt sich nicht mehr direkt. 18+-Filter, DNS, Deinstallations- & Admin-Schutz bleiben dauerhaft an."
 }

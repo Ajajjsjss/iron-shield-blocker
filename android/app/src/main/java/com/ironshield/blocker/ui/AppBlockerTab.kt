@@ -127,7 +127,7 @@ fun AppBlockerTab(
                     letterSpacing = (-0.4).sp
                 )
                 Text(
-                    text = "Jeweils 3 Min. freigeben · danach 1 Min. Pause (18+-Schutz bleibt immer an)",
+                    text = "Jeweils 3 Min. freigeben (18+-Schutz bleibt immer an)",
                     color = ShieldColors.TextMuted,
                     fontSize = 11.5.sp
                 )
@@ -263,7 +263,6 @@ private fun AppItemRow(
         app.icon?.let { drawableToBitmap(it, 96) }?.asImageBitmap()
     }
     val hasActivePass = passRemainingMs > 0L
-    val hasCooldown = !hasActivePass && cooldownRemainingMs > 0L
 
     Column(
         modifier = Modifier
@@ -339,13 +338,11 @@ private fun AppItemRow(
                 Text(
                     text = when {
                         hasActivePass -> "Frei · noch ${SystemGuardUtils.formatDurationHuman(passRemainingMs)}"
-                        hasCooldown -> "Pause · noch ${SystemGuardUtils.formatDurationHuman(cooldownRemainingMs)}"
                         isBlocked -> "Gesperrt · ${app.packageName}"
                         else -> app.packageName
                     },
                     color = when {
                         hasActivePass -> ShieldColors.Emerald
-                        hasCooldown -> ShieldColors.Amber
                         isBlocked -> ShieldColors.Crimson
                         else -> ShieldColors.TextMuted
                     },
@@ -373,54 +370,35 @@ private fun AppItemRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                when {
-                    hasActivePass -> {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(ShieldColors.Emerald.copy(alpha = 0.2f))
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = "Frei: ${SystemGuardUtils.formatDurationHuman(passRemainingMs)}",
-                                color = ShieldColors.Emerald,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                if (hasActivePass) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(ShieldColors.Emerald.copy(alpha = 0.2f))
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "Frei: ${SystemGuardUtils.formatDurationHuman(passRemainingMs)}",
+                            color = ShieldColors.Emerald,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-                    hasCooldown -> {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(ShieldColors.AmberSoft)
-                                .border(1.dp, ShieldColors.Amber.copy(alpha = 0.45f), CircleShape)
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = "Pause: ${SystemGuardUtils.formatDurationHuman(cooldownRemainingMs)}",
-                                color = ShieldColors.Amber,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    else -> {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(ShieldColors.EmeraldSoft)
-                                .border(1.dp, ShieldColors.Emerald.copy(alpha = 0.55f), CircleShape)
-                                .clickable { onStartPass() }
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = "3 Min. freigeben",
-                                color = ShieldColors.Emerald,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(ShieldColors.EmeraldSoft)
+                            .border(1.dp, ShieldColors.Emerald.copy(alpha = 0.55f), CircleShape)
+                            .clickable { onStartPass() }
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "3 Min. freigeben",
+                            color = ShieldColors.Emerald,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
