@@ -192,6 +192,33 @@ class ShieldAccessibilityService : AccessibilityService() {
         } catch (e: Exception) {
             Log.w(TAG, "Guardian restart failed: ${e.message}")
         }
+
+        // Kick out immediately if a 3-minute pass expires while the user is still inside the app
+        try {
+            val activePkg = rootInActiveWindow?.packageName?.toString()
+            if (activePkg != null && activePkg != packageName &&
+                activePkg in state.blockedPackages &&
+                !prefs.isAppTemporarilyAllowed(activePkg)
+            ) {
+                val appLabel = resolveAppLabel(activePkg)
+                val cooldownMs = prefs.getAppCooldownRemainingMs(activePkg)
+                val detailMsg = if (cooldownMs > 0L) {
+                    "Deine 3 Minuten sind um! 1-Minuten-Pause: Noch ${
+                        com.ironshield.blocker.util.SystemGuardUtils.formatDurationHuman(cooldownMs)
+                    } warten."
+                } else {
+                    "Deine 3 Minuten sind um! Du kannst die App gleich wieder freigeben."
+                }
+                triggerBlock(
+                    title = "3 Minuten abgelaufen",
+                    subtitle = "$appLabel wurde wieder gesperrt.",
+                    detail = detailMsg,
+                    loggedItem = "App-Pause abgelaufen: $appLabel",
+                    pressBackFirst = false
+                )
+            }
+        } catch (_: Exception) {
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -216,13 +243,22 @@ class ShieldAccessibilityService : AccessibilityService() {
         // Remaining blockers require active protection
         if (!state.isProtectionActive) return
 
-        // 2. Extra App Blocker (highest priority)
-        if (pkg in state.blockedPackages) {
+        // 2. Extra App Blocker (respects optional 3-min temporary pass per app with 1-min cooldown;
+        // 18+ DNS filter, browser filter & uninstall guard ALWAYS stay active!)
+        if (pkg in state.blockedPackages && !prefs.isAppTemporarilyAllowed(pkg)) {
             val appLabel = resolveAppLabel(pkg)
+            val cooldownMs = prefs.getAppCooldownRemainingMs(pkg)
+            val detailMsg = if (cooldownMs > 0L) {
+                "1-Minuten-Pause aktiv: Noch ${
+                    com.ironshield.blocker.util.SystemGuardUtils.formatDurationHuman(cooldownMs)
+                } warten, bevor du wieder 3 Min. freigeben kannst."
+            } else {
+                "Du kannst diese App in Iron Shield für jeweils 3 Minuten freigeben (danach 1 Min. Pause)."
+            }
             triggerBlock(
                 title = "App blockiert",
                 subtitle = "$appLabel ist in Iron Shield gesperrt.",
-                detail = "Entsperre zuerst über den ${state.holdDurationSeconds / 60}-Minuten-Halteknopf in Iron Shield.",
+                detail = detailMsg,
                 loggedItem = "App: $appLabel",
                 pressBackFirst = false
             )

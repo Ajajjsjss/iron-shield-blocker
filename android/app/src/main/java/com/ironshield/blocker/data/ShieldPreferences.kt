@@ -59,7 +59,9 @@ data class ShieldState(
     val lastBlockedItem: String = "",
     val protectionStartedAtMs: Long = 0L,
     val temporaryUnlockRemainingMs: Long = 0L,
-    val isVpnRunning: Boolean = false
+    val isVpnRunning: Boolean = false,
+    val appPassRemainingMs: Map<String, Long> = emptyMap(),
+    val appCooldownRemainingMs: Map<String, Long> = emptyMap()
 ) {
     val isTemporarilyUnlocked: Boolean
         get() = temporaryUnlockRemainingMs > 0L
@@ -77,6 +79,8 @@ class ShieldPreferences(context: Context) {
         const val MIN_HOLD_SECONDS = 300 // Hard minimum: 5 minutes
         const val MAX_HOLD_SECONDS = 1800 // Up to 30 minutes in Hardcore mode
         const val UNLOCK_WINDOW_MS = 180_000L // 3-minute admin window after 5-min hold
+        const val APP_PASS_DURATION_MS = 180_000L // 3-minute temporary pass per blocked app
+        const val APP_PASS_COOLDOWN_MS = 60_000L // 1-minute cooldown after each 3-min pass
 
         private const val PREFS_NAME = "ironshield_prefs_v1"
         private const val KEY_PROTECTION_ACTIVE = "protection_active"
@@ -95,12 +99,17 @@ class ShieldPreferences(context: Context) {
         private const val KEY_BLOCKED_TOTAL = "blocked_total"
         private const val KEY_LAST_BLOCKED = "last_blocked"
         private const val KEY_PROTECTION_STARTED_AT = "protection_started_at"
+        private const val KEY_APP_PASS_PREFIX = "app_pass_until_wall_"
+        private const val KEY_APP_COOLDOWN_PREFIX = "app_cooldown_until_wall_"
 
         @Volatile
         private var instance: ShieldPreferences? = null
 
         @Volatile
         private var temporaryUnlockUntilElapsedMs: Long = 0L
+
+        private val appPassUntilElapsedMap = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        private val appCooldownUntilElapsedMap = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
         @Volatile
         private var vpnRunningFlag: Boolean = false
@@ -357,7 +366,74 @@ class ShieldPreferences(context: Context) {
         refreshState()
     }
 
+    fun startAppTempPass(packageName: String): Boolean {
+        if (packageName !in getBlockedPackages()) return false
+        if (getAppPassRemainingMs(packageName) > 0L) return false
+        if (getAppCooldownRemainingMs(packageName) > 0L) return false
+
+        val nowWall = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val passUntilWall = nowWall + APP_PASS_DURATION_MS
+        val cooldownUntilWall = passUntilWall + APP_PASS_COOLDOWN_MS
+
+        appPassUntilElapsedMap[packageName] = nowElapsed + APP_PASS_DURATION_MS
+        appCooldownUntilElapsedMap[packageName] = nowElapsed + APP_PASS_DURATION_MS + APP_PASS_COOLDOWN_MS
+
+        prefs.edit()
+            .putLong(KEY_APP_PASS_PREFIX + packageName, passUntilWall)
+            .putLong(KEY_APP_COOLDOWN_PREFIX + packageName, cooldownUntilWall)
+            .apply()
+        refreshState()
+        return true
+    }
+
+    fun getAppPassRemainingMs(packageName: String): Long {
+        val wallUntil = prefs.getLong(KEY_APP_PASS_PREFIX + packageName, 0L)
+        val nowWall = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime()
+
+        val wallRem = (wallUntil - nowWall).coerceAtLeast(0L)
+        val elapsedUntil = appPassUntilElapsedMap[packageName] ?: 0L
+        val monoRem = if (elapsedUntil > 0L) (elapsedUntil - nowElapsed).coerceAtLeast(0L) else wallRem
+
+        // Take MIN so turning phone clock backward cannot extend a 3-min pass
+        return if (elapsedUntil > 0L) minOf(wallRem, monoRem) else wallRem
+    }
+
+    fun getAppCooldownRemainingMs(packageName: String): Long {
+        if (getAppPassRemainingMs(packageName) > 0L) return 0L
+        val wallUntil = prefs.getLong(KEY_APP_COOLDOWN_PREFIX + packageName, 0L)
+        if (wallUntil <= 0L) return 0L
+
+        val nowWall = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime()
+
+        val wallRem = (wallUntil - nowWall).coerceAtLeast(0L)
+        val elapsedUntil = appCooldownUntilElapsedMap[packageName] ?: 0L
+        val monoRem = if (elapsedUntil > 0L) (elapsedUntil - nowElapsed).coerceAtLeast(0L) else wallRem
+
+        // Take MAX so advancing phone clock cannot skip the 1-min cooldown
+        return if (elapsedUntil > 0L) maxOf(wallRem, monoRem) else wallRem
+    }
+
+    fun isAppTemporarilyAllowed(packageName: String): Boolean {
+        return getAppPassRemainingMs(packageName) > 0L
+    }
+
     private fun readState(): ShieldState {
+        val blocked = getBlockedPackages()
+        val passMap = mutableMapOf<String, Long>()
+        val cooldownMap = mutableMapOf<String, Long>()
+        for (pkg in blocked) {
+            val pRem = getAppPassRemainingMs(pkg)
+            if (pRem > 0L) {
+                passMap[pkg] = pRem
+            } else {
+                val cRem = getAppCooldownRemainingMs(pkg)
+                if (cRem > 0L) cooldownMap[pkg] = cRem
+            }
+        }
+
         return ShieldState(
             isProtectionActive = isProtectionActive(),
             holdDurationSeconds = getHoldDurationSeconds(),
@@ -368,14 +444,16 @@ class ShieldPreferences(context: Context) {
             isTamperProtectionEnabled = prefs.getBoolean(KEY_TAMPER_PROTECTION, true),
             isBlockIncognitoEnabled = prefs.getBoolean(KEY_BLOCK_INCOGNITO, false),
             upstreamDns = UpstreamDnsProvider.fromId(prefs.getString(KEY_UPSTREAM_DNS, null)),
-            blockedPackages = getBlockedPackages(),
+            blockedPackages = blocked,
             customDomains = getCustomDomains(),
             customKeywords = getCustomKeywords(),
             blockedAttemptsTotal = prefs.getLong(KEY_BLOCKED_TOTAL, 0L),
             lastBlockedItem = prefs.getString(KEY_LAST_BLOCKED, "") ?: "",
             protectionStartedAtMs = prefs.getLong(KEY_PROTECTION_STARTED_AT, 0L),
             temporaryUnlockRemainingMs = getTemporaryUnlockRemainingMs(),
-            isVpnRunning = vpnRunningFlag
+            isVpnRunning = vpnRunningFlag,
+            appPassRemainingMs = passMap,
+            appCooldownRemainingMs = cooldownMap
         )
     }
 }

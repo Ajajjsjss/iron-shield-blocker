@@ -73,7 +73,8 @@ private enum class AppFilterChip(val label: String) {
 fun AppBlockerTab(
     state: ShieldState,
     onBlockApp: (String) -> Unit,
-    onUnblockAppAttempt: (String) -> Unit
+    onUnblockAppAttempt: (String) -> Unit,
+    onStartAppPass: (String) -> Unit
 ) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
@@ -126,9 +127,9 @@ fun AppBlockerTab(
                     letterSpacing = (-0.4).sp
                 )
                 Text(
-                    text = "Entsperren bei aktivem Schutz: ${state.holdDurationSeconds / 60} Min. halten",
+                    text = "Jeweils 3 Min. freigeben · danach 1 Min. Pause (18+-Schutz bleibt immer an)",
                     color = ShieldColors.TextMuted,
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
             }
             Box(
@@ -228,10 +229,15 @@ fun AppBlockerTab(
                 items(filteredApps, key = { it.packageName }) { app ->
                     val isBlocked = app.packageName in state.blockedPackages
                     val lockedForUnblock = isBlocked && state.isLockedForModifications
+                    val passRemMs = state.appPassRemainingMs[app.packageName] ?: 0L
+                    val cooldownRemMs = state.appCooldownRemainingMs[app.packageName] ?: 0L
                     AppItemRow(
                         app = app,
                         isBlocked = isBlocked,
                         lockedForUnblock = lockedForUnblock,
+                        passRemainingMs = passRemMs,
+                        cooldownRemainingMs = cooldownRemMs,
+                        onStartPass = { onStartAppPass(app.packageName) },
                         onToggle = { wantBlock ->
                             if (wantBlock) onBlockApp(app.packageName)
                             else onUnblockAppAttempt(app.packageName)
@@ -248,89 +254,177 @@ private fun AppItemRow(
     app: InstalledAppInfo,
     isBlocked: Boolean,
     lockedForUnblock: Boolean,
+    passRemainingMs: Long,
+    cooldownRemainingMs: Long,
+    onStartPass: () -> Unit,
     onToggle: (Boolean) -> Unit
 ) {
     val iconBitmap = remember(app.packageName) {
         app.icon?.let { drawableToBitmap(it, 96) }?.asImageBitmap()
     }
+    val hasActivePass = passRemainingMs > 0L
+    val hasCooldown = !hasActivePass && cooldownRemainingMs > 0L
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(if (isBlocked) ShieldColors.CrimsonSoft.copy(alpha = 0.55f) else ShieldColors.Surface)
+            .background(
+                when {
+                    hasActivePass -> ShieldColors.EmeraldSoft.copy(alpha = 0.55f)
+                    isBlocked -> ShieldColors.CrimsonSoft.copy(alpha = 0.55f)
+                    else -> ShieldColors.Surface
+                }
+            )
             .border(
                 width = 1.dp,
-                color = if (isBlocked) ShieldColors.Crimson.copy(alpha = 0.5f) else ShieldColors.Border,
+                color = when {
+                    hasActivePass -> ShieldColors.Emerald.copy(alpha = 0.55f)
+                    isBlocked -> ShieldColors.Crimson.copy(alpha = 0.5f)
+                    else -> ShieldColors.Border
+                },
                 shape = RoundedCornerShape(18.dp)
             )
             .clickable { onToggle(!isBlocked) }
             .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (iconBitmap != null) {
-            Image(
-                bitmap = iconBitmap,
-                contentDescription = app.label,
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ShieldColors.SurfaceElevated),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Apps, contentDescription = null, tint = ShieldColors.TextSecondary)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (iconBitmap != null) {
+                Image(
+                    bitmap = iconBitmap,
+                    contentDescription = app.label,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ShieldColors.SurfaceElevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Apps, contentDescription = null, tint = ShieldColors.TextSecondary)
+                }
             }
-        }
 
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = app.label,
+                        color = ShieldColors.TextPrimary,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (lockedForUnblock && !hasActivePass) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = "Gesperrt",
+                            tint = ShieldColors.Amber,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
                 Text(
-                    text = app.label,
-                    color = ShieldColors.TextPrimary,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = when {
+                        hasActivePass -> "Frei · noch ${SystemGuardUtils.formatDurationHuman(passRemainingMs)}"
+                        hasCooldown -> "Pause · noch ${SystemGuardUtils.formatDurationHuman(cooldownRemainingMs)}"
+                        isBlocked -> "Gesperrt · ${app.packageName}"
+                        else -> app.packageName
+                    },
+                    color = when {
+                        hasActivePass -> ShieldColors.Emerald
+                        hasCooldown -> ShieldColors.Amber
+                        isBlocked -> ShieldColors.Crimson
+                        else -> ShieldColors.TextMuted
+                    },
+                    fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (lockedForUnblock) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = "Gesperrt",
-                        tint = ShieldColors.Amber,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
             }
-            Text(
-                text = if (isBlocked) "Gesperrt · ${app.packageName}" else app.packageName,
-                color = if (isBlocked) ShieldColors.Crimson else ShieldColors.TextMuted,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+
+            Switch(
+                checked = isBlocked,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = ShieldColors.Crimson,
+                    uncheckedThumbColor = ShieldColors.TextSecondary,
+                    uncheckedTrackColor = ShieldColors.SurfaceElevated,
+                    uncheckedBorderColor = ShieldColors.BorderStrong
+                )
             )
         }
 
-        Switch(
-            checked = isBlocked,
-            onCheckedChange = onToggle,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = ShieldColors.Crimson,
-                uncheckedThumbColor = ShieldColors.TextSecondary,
-                uncheckedTrackColor = ShieldColors.SurfaceElevated,
-                uncheckedBorderColor = ShieldColors.BorderStrong
-            )
-        )
+        if (isBlocked) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                when {
+                    hasActivePass -> {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(ShieldColors.Emerald.copy(alpha = 0.2f))
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = "Frei: ${SystemGuardUtils.formatDurationHuman(passRemainingMs)}",
+                                color = ShieldColors.Emerald,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    hasCooldown -> {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(ShieldColors.AmberSoft)
+                                .border(1.dp, ShieldColors.Amber.copy(alpha = 0.45f), CircleShape)
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = "Pause: ${SystemGuardUtils.formatDurationHuman(cooldownRemainingMs)}",
+                                color = ShieldColors.Amber,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    else -> {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(ShieldColors.EmeraldSoft)
+                                .border(1.dp, ShieldColors.Emerald.copy(alpha = 0.55f), CircleShape)
+                                .clickable { onStartPass() }
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = "3 Min. freigeben",
+                                color = ShieldColors.Emerald,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

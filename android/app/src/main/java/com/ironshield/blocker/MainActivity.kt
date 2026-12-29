@@ -357,6 +357,24 @@ class MainActivity : ComponentActivity() {
                                     prefs.removeBlockedPackage(pkg)
                                 }
                             }
+                        },
+                        onStartAppPass = { pkg ->
+                            if (prefs.startAppTempPass(pkg)) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Für 3 Min. freigegeben – danach 1 Min. Pause.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                val rem = prefs.getAppCooldownRemainingMs(pkg)
+                                if (rem > 0L) {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Noch ${SystemGuardUtils.formatDurationHuman(rem)} Pause warten.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
                         }
                     )
 
