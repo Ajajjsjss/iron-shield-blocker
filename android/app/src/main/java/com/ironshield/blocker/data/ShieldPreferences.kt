@@ -60,6 +60,7 @@ data class ShieldState(
     val protectionStartedAtMs: Long = 0L,
     val temporaryUnlockRemainingMs: Long = 0L,
     val isVpnRunning: Boolean = false,
+    val areBackgroundServicesEnabled: Boolean = true,
     val appPassRemainingMs: Map<String, Long> = emptyMap(),
     val appCooldownRemainingMs: Map<String, Long> = emptyMap()
 ) {
@@ -99,6 +100,7 @@ class ShieldPreferences(context: Context) {
         private const val KEY_BLOCKED_TOTAL = "blocked_total"
         private const val KEY_LAST_BLOCKED = "last_blocked"
         private const val KEY_PROTECTION_STARTED_AT = "protection_started_at"
+        private const val KEY_BG_SERVICES_ENABLED = "bg_services_enabled"
         private const val KEY_APP_PASS_PREFIX = "app_pass_until_wall_"
         private const val KEY_APP_COOLDOWN_PREFIX = "app_cooldown_until_wall_"
 
@@ -135,6 +137,14 @@ class ShieldPreferences(context: Context) {
 
     fun setVpnRunning(running: Boolean) {
         vpnRunningFlag = running
+        refreshState()
+    }
+
+    fun areBackgroundServicesEnabled(): Boolean =
+        prefs.getBoolean(KEY_BG_SERVICES_ENABLED, true)
+
+    fun setBackgroundServicesEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_BG_SERVICES_ENABLED, enabled).apply()
         refreshState()
     }
 
@@ -404,6 +414,7 @@ class ShieldPreferences(context: Context) {
             protectionStartedAtMs = prefs.getLong(KEY_PROTECTION_STARTED_AT, 0L),
             temporaryUnlockRemainingMs = getTemporaryUnlockRemainingMs(),
             isVpnRunning = vpnRunningFlag,
+            areBackgroundServicesEnabled = areBackgroundServicesEnabled(),
             appPassRemainingMs = passMap,
             appCooldownRemainingMs = cooldownMap
         )

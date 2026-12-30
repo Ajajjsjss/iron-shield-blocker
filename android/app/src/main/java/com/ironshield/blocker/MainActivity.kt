@@ -301,7 +301,46 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 },
+                onToggleBackgroundServices = { enable ->
+                    prefs.setBackgroundServicesEnabled(enable)
+                    if (enable) {
+                        try {
+                            ShieldWatchdogService.start(this@MainActivity)
+                            if (prefs.state.value.isVpnFilterEnabled && VpnService.prepare(this@MainActivity) == null) {
+                                ShieldVpnService.start(this@MainActivity)
+                            }
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Hintergrund-Dienste eingeschaltet.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } catch (e: Exception) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Start-Fehler: ${e.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    } else {
+                        try {
+                            ShieldVpnService.stop(this@MainActivity)
+                            ShieldWatchdogService.stop(this@MainActivity)
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Hintergrund-Dienste ausgeschaltet.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } catch (e: Exception) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Stopp-Fehler: ${e.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
                 onRestartBackgroundServices = {
+                    prefs.setBackgroundServicesEnabled(true)
                     Toast.makeText(
                         this@MainActivity,
                         "Starte Hintergrund-Schutz neu...",
@@ -312,9 +351,11 @@ class MainActivity : ComponentActivity() {
                             ShieldVpnService.stop(this@MainActivity)
                             ShieldWatchdogService.stop(this@MainActivity)
                             delay(300L)
-                            ShieldWatchdogService.start(this@MainActivity)
-                            if (prefs.state.value.isVpnFilterEnabled && VpnService.prepare(this@MainActivity) == null) {
-                                ShieldVpnService.start(this@MainActivity)
+                            if (prefs.areBackgroundServicesEnabled()) {
+                                ShieldWatchdogService.start(this@MainActivity)
+                                if (prefs.state.value.isVpnFilterEnabled && VpnService.prepare(this@MainActivity) == null) {
+                                    ShieldVpnService.start(this@MainActivity)
+                                }
                             }
                             Toast.makeText(
                                 this@MainActivity,

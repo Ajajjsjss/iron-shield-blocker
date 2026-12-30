@@ -183,14 +183,16 @@ class ShieldAccessibilityService : AccessibilityService() {
         lastGuardianCheckElapsedMs = now
 
         try {
-            if (!ShieldWatchdogService.isRunning) {
-                ShieldWatchdogService.start(this)
-            }
-            if (state.isVpnFilterEnabled &&
-                !state.isVpnRunning &&
-                VpnService.prepare(this) == null
-            ) {
-                ShieldVpnService.start(this)
+            if (state.areBackgroundServicesEnabled) {
+                if (!ShieldWatchdogService.isRunning) {
+                    ShieldWatchdogService.start(this)
+                }
+                if (state.isVpnFilterEnabled &&
+                    !state.isVpnRunning &&
+                    VpnService.prepare(this) == null
+                ) {
+                    ShieldVpnService.start(this)
+                }
             }
         } catch (e: Exception) {
             Log.w(TAG, "Guardian restart failed: ${e.message}")

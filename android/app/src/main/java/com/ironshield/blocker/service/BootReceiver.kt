@@ -25,7 +25,7 @@ class BootReceiver : BroadcastReceiver() {
             val appCtx = context.applicationContext
             val prefs = ShieldPreferences.getInstance(appCtx)
             val state = prefs.refreshState()
-            if (!state.isProtectionActive) return
+            if (!state.isProtectionActive || !state.areBackgroundServicesEnabled) return
 
             try {
                 if (!ShieldWatchdogService.isRunning) {

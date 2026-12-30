@@ -71,13 +71,23 @@ class ShieldWatchdogService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            if (!prefs.isProtectionActive() || prefs.isTemporarilyUnlocked()) {
+            if (!prefs.isProtectionActive() || prefs.isTemporarilyUnlocked() || !prefs.areBackgroundServicesEnabled()) {
                 cleanStopRequested = true
                 scope?.cancel()
+                scope = null
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
+        }
+
+        if (!prefs.areBackgroundServicesEnabled()) {
+            cleanStopRequested = true
+            scope?.cancel()
+            scope = null
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
         }
 
         cleanStopRequested = false
@@ -89,7 +99,10 @@ class ShieldWatchdogService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        if (prefs.isProtectionActive() && !prefs.isTemporarilyUnlocked()) {
+        if (prefs.isProtectionActive() &&
+            !prefs.isTemporarilyUnlocked() &&
+            prefs.areBackgroundServicesEnabled()
+        ) {
             try {
                 start(applicationContext)
             } catch (_: Exception) {
@@ -104,7 +117,7 @@ class ShieldWatchdogService : Service() {
         newScope.launch {
             while (isActive) {
                 val state = prefs.refreshState()
-                if (!state.isProtectionActive) {
+                if (!state.isProtectionActive || !state.areBackgroundServicesEnabled) {
                     cleanStopRequested = true
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
@@ -125,7 +138,11 @@ class ShieldWatchdogService : Service() {
         isRunning = false
         scope?.cancel()
         scope = null
-        if (!cleanStopRequested && prefs.isProtectionActive() && !prefs.isTemporarilyUnlocked()) {
+        if (!cleanStopRequested &&
+            prefs.isProtectionActive() &&
+            !prefs.isTemporarilyUnlocked() &&
+            prefs.areBackgroundServicesEnabled()
+        ) {
             try {
                 start(applicationContext)
             } catch (_: Exception) {

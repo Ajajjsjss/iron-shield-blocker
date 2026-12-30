@@ -82,7 +82,7 @@ class ShieldVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                if (!prefs.isProtectionActive() || prefs.isTemporarilyUnlocked()) {
+                if (!prefs.isProtectionActive() || prefs.isTemporarilyUnlocked() || !prefs.areBackgroundServicesEnabled()) {
                     cleanStopRequested = true
                     teardownVpn()
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -93,7 +93,10 @@ class ShieldVpnService : VpnService() {
             else -> {
                 cleanStopRequested = false
                 startForeground(NOTIFICATION_ID, buildNotification())
-                if (prefs.isProtectionActive() && prefs.state.value.isVpnFilterEnabled) {
+                if (prefs.isProtectionActive() &&
+                    prefs.areBackgroundServicesEnabled() &&
+                    prefs.state.value.isVpnFilterEnabled
+                ) {
                     establishVpnIfNeeded()
                 } else {
                     cleanStopRequested = true
@@ -110,6 +113,7 @@ class ShieldVpnService : VpnService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         if (prefs.isProtectionActive() &&
+            prefs.areBackgroundServicesEnabled() &&
             prefs.state.value.isVpnFilterEnabled &&
             !prefs.isTemporarilyUnlocked() &&
             prepare(this) == null
@@ -131,6 +135,7 @@ class ShieldVpnService : VpnService() {
         teardownVpn()
         if (!cleanStopRequested &&
             prefs.isProtectionActive() &&
+            prefs.areBackgroundServicesEnabled() &&
             prefs.state.value.isVpnFilterEnabled &&
             !prefs.isTemporarilyUnlocked() &&
             prepare(this) == null

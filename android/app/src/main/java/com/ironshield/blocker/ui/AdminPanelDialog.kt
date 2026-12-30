@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Visibility
@@ -50,9 +51,8 @@ import com.ironshield.blocker.ui.theme.ShieldColors
 import com.ironshield.blocker.util.PermissionStatus
 
 /**
- * Strictly read-only / diagnostic Admin Panel opened by triple-tapping the Shield icon.
- * By design, this panel NEVER contains any toggle, timer, reset, unblock, or bypass
- * for the permanent 18+ lock or blocked apps.
+ * Diagnostic Admin Panel opened by triple-tapping the Shield icon.
+ * Allows inspecting system status, restarting services, and toggling background services on/off.
  */
 @Composable
 fun AdminPanelDialog(
@@ -60,6 +60,7 @@ fun AdminPanelDialog(
     permissions: PermissionStatus,
     appVersion: String,
     onPreviewBlockScreen: () -> Unit,
+    onToggleBackgroundServices: (Boolean) -> Unit,
     onRestartBackgroundServices: () -> Unit,
     onCheckForUpdate: () -> Unit,
     onDismiss: () -> Unit
@@ -163,7 +164,7 @@ fun AdminPanelDialog(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Dauerhaft gesperrt: Im Admin-Panel gibt es kein Ausschalten, kein Entsperren und kein Entblocken von Apps.",
+                    text = "Admin-Steuerung: Hintergrund-Dienste können hier ausgeschaltet und wieder eingeschaltet werden. Gesperrte Apps & Listen bleiben erhalten.",
                     color = ShieldColors.TextPrimary,
                     fontSize = 12.sp,
                     lineHeight = 16.sp
@@ -188,6 +189,7 @@ fun AdminPanelDialog(
                     letterSpacing = 1.sp
                 )
                 AdminStatusRow("Bedienungshilfen", permissions.accessibilityEnabled)
+                AdminStatusRow("Hintergrund-Dienste", state.areBackgroundServicesEnabled, inactiveLabel = "AUS")
                 AdminStatusRow("Lokales 18+-DNS-VPN", permissions.vpnPrepared && state.isVpnRunning)
                 AdminStatusRow("Geräte-Admin", permissions.deviceAdminEnabled)
                 AdminStatusRow("Akku-Optimierung aus", permissions.batteryOptimizationIgnored)
@@ -253,6 +255,35 @@ fun AdminPanelDialog(
                 )
             }
 
+            val bgEnabled = state.areBackgroundServicesEnabled
+            OutlinedButton(
+                onClick = {
+                    onToggleBackgroundServices(!bgEnabled)
+                },
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (bgEnabled) ShieldColors.Amber.copy(alpha = 0.65f) else ShieldColors.Emerald.copy(alpha = 0.65f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PowerSettingsNew,
+                    contentDescription = null,
+                    tint = if (bgEnabled) ShieldColors.Amber else ShieldColors.Emerald,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (bgEnabled) "Hintergrund-Dienste ausschalten" else "Hintergrund-Dienste einschalten",
+                    color = if (bgEnabled) ShieldColors.Amber else ShieldColors.Emerald,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
             OutlinedButton(
                 onClick = {
                     onDismiss()
@@ -309,7 +340,7 @@ fun AdminPanelDialog(
 }
 
 @Composable
-private fun AdminStatusRow(label: String, ok: Boolean) {
+private fun AdminStatusRow(label: String, ok: Boolean, inactiveLabel: String = "FEHLT") {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -335,7 +366,7 @@ private fun AdminStatusRow(label: String, ok: Boolean) {
                 modifier = Modifier.size(13.dp)
             )
             Text(
-                text = if (ok) "AKTIV" else "FEHLT",
+                text = if (ok) "AKTIV" else inactiveLabel,
                 color = if (ok) ShieldColors.Emerald else ShieldColors.Amber,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
