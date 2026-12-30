@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,7 +85,8 @@ fun DashboardTab(
     onOpenAccessibility: () -> Unit,
     onRequestVpn: () -> Unit,
     onRequestDeviceAdmin: () -> Unit,
-    onRequestBatteryWhitelist: () -> Unit
+    onRequestBatteryWhitelist: () -> Unit,
+    onOpenAdminPanel: () -> Unit
 ) {
     val active = state.isProtectionActive
     val accent by animateColorAsState(
@@ -115,6 +117,22 @@ fun DashboardTab(
         permissions.batteryOptimizationIgnored
     ).count { it }
 
+    val shieldTapCount = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val lastShieldTapMs = androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val handleShieldTap = {
+        val now = System.currentTimeMillis()
+        if (now - lastShieldTapMs.longValue > 1200L) {
+            shieldTapCount.intValue = 1
+        } else {
+            shieldTapCount.intValue += 1
+        }
+        lastShieldTapMs.longValue = now
+        if (shieldTapCount.intValue >= 3) {
+            shieldTapCount.intValue = 0
+            onOpenAdminPanel()
+        }
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -143,7 +161,11 @@ fun DashboardTab(
                                 Brush.linearGradient(
                                     listOf(ShieldColors.OpalIndigo, Color(0xFF5B4BDB))
                                 )
-                            ),
+                            )
+                            .clickable(
+                                indication = null,
+                                interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                            ) { handleShieldTap() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -341,7 +363,11 @@ fun DashboardTab(
                                     )
                                 ),
                                 shape = CircleShape
-                            ),
+                            )
+                            .clickable(
+                                indication = null,
+                                interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                            ) { handleShieldTap() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

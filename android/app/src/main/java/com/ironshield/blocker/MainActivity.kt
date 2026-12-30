@@ -236,6 +236,9 @@ class MainActivity : ComponentActivity() {
         var holdDialogReason by remember { mutableStateOf("Schutz / Einstellungen entsperren") }
         var onHoldCompletedAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
+        // Read-only diagnostic Admin Panel (triple-tap Shield icon)
+        var showAdminPanel by remember { mutableStateOf(false) }
+
         // Automatic background update check on app launch
         LaunchedEffect(Unit) {
             delay(6_000L)
@@ -281,6 +284,54 @@ class MainActivity : ComponentActivity() {
                     showHoldDialog = false
                     onHoldCompletedAction = null
                 }
+            )
+        }
+
+        if (showAdminPanel) {
+            com.ironshield.blocker.ui.AdminPanelDialog(
+                state = state,
+                permissions = permissions,
+                appVersion = appVersion,
+                onPreviewBlockScreen = {
+                    startActivity(
+                        android.content.Intent(this@MainActivity, com.ironshield.blocker.ui.BlockedOverlayActivity::class.java).apply {
+                            putExtra(com.ironshield.blocker.ui.BlockedOverlayActivity.EXTRA_TITLE, "Test-Sperrbildschirm")
+                            putExtra(com.ironshield.blocker.ui.BlockedOverlayActivity.EXTRA_SUBTITLE, "Vorschau aus dem Admin-Panel")
+                            putExtra(com.ironshield.blocker.ui.BlockedOverlayActivity.EXTRA_DETAIL, "So sieht die 10-Sekunden-Pflichtpause bei einem Block aus.")
+                        }
+                    )
+                },
+                onRestartBackgroundServices = {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Starte Hintergrund-Schutz neu...",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    coroutineScope.launch {
+                        try {
+                            ShieldVpnService.stop(this@MainActivity)
+                            ShieldWatchdogService.stop(this@MainActivity)
+                            delay(300L)
+                            ShieldWatchdogService.start(this@MainActivity)
+                            if (prefs.state.value.isVpnFilterEnabled && VpnService.prepare(this@MainActivity) == null) {
+                                ShieldVpnService.start(this@MainActivity)
+                            }
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Hintergrund-Dienste erfolgreich neu gestartet!",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } catch (e: Exception) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Neustart-Fehler: ${e.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
+                onCheckForUpdate = { triggerUpdateFlow(silentIfUpToDate = false) },
+                onDismiss = { showAdminPanel = false }
             )
         }
 
@@ -355,7 +406,8 @@ class MainActivity : ComponentActivity() {
                         },
                         onRequestBatteryWhitelist = {
                             SystemGuardUtils.openBatteryOptimizationSettings(this@MainActivity)
-                        }
+                        },
+                        onOpenAdminPanel = { showAdminPanel = true }
                     )
 
                     MainTab.APPS -> AppBlockerTab(
