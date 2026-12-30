@@ -392,17 +392,23 @@ class ShieldAccessibilityService : AccessibilityService() {
                 !combined.contains("deaktivieren") &&
                 !combined.contains("deinstallieren")
 
-            // Allow ONLY an Iron Shield APK Update/Install prompt triggered by AndroidAutoUpdater
+            // Allow safe Iron Shield APK Update/Install prompts (both In-App Auto-Updater AND direct GitHub APK downloads)
+            // Uninstall, remove, disable, force-stop and clear-data stay 100% permanently blocked!
             val isSelfUpdateInstallPrompt = isPackageInstaller &&
-                com.ironshield.blocker.update.AndroidAutoUpdater.isSelfUpdateWindowActive() &&
-                (combined.contains("aktualisieren") || combined.contains("update") ||
-                    combined.contains("installieren") || combined.contains("install")) &&
+                (combined.contains("aktualisieren") || combined.contains("aktualisierung") ||
+                    combined.contains("update") || combined.contains("installieren") ||
+                    combined.contains("install")) &&
                 !combined.contains("deinstallieren") &&
                 !combined.contains("uninstall") &&
                 !combined.contains("entfernen") &&
                 !combined.contains("remove") &&
                 !combined.contains("deaktivieren") &&
-                !combined.contains("disable")
+                !combined.contains("disable") &&
+                !combined.contains("stopp erzwingen") &&
+                !combined.contains("force stop") &&
+                !combined.contains("speicher löschen") &&
+                !combined.contains("daten löschen") &&
+                !combined.contains("clear data")
 
             // Allow ONLY the "Install unknown apps" toggle screen when triggered by our own updater
             val isUnknownAppsPermissionPrompt = !isPackageInstaller &&
