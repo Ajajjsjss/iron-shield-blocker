@@ -251,7 +251,9 @@ object BlocklistEngine {
 
         for (kw in customKeywords) {
             val clean = kw.trim().lowercase()
-            if (clean.length >= 3 && sanitized.contains(clean)) {
+            if (clean.length == 2 && containsToken(sanitized, clean)) {
+                return BlockResult(true, "Eigenes gesperrtes Wort", clean)
+            } else if (clean.length >= 3 && sanitized.contains(clean)) {
                 return BlockResult(true, "Eigenes gesperrtes Keyword", clean)
             }
         }

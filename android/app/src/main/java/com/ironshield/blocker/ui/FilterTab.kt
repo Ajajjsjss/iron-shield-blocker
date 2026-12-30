@@ -297,30 +297,65 @@ fun FilterTab(
             )
         }
 
-        // Custom Blocked Keywords
+        // Custom Blocked Keywords / Word List
         item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, start = 4.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "EIGENE WORT-BLOCKLISTE",
+                    color = ShieldColors.TextMuted,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ShieldColors.OpalIndigoSoft)
+                        .border(1.dp, ShieldColors.OpalIndigo.copy(alpha = 0.45f), CircleShape)
+                        .padding(horizontal = 9.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "${state.customKeywords.size} Wörter",
+                        color = ShieldColors.OpalIndigo,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
             Text(
-                text = "EIGENE GESPERRTE SUCHBEGRIFFE",
+                text = "Einzeln eingeben oder ganze Liste einfügen (getrennt durch Komma, Semikolon oder Zeilenumbruch). Gesperrte Wörter bleiben dauerhaft aktiv.",
                 color = ShieldColors.TextMuted,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 OutlinedTextField(
                     value = keywordInput,
                     onValueChange = { keywordInput = it },
-                    placeholder = { Text("z. B. triggerwort (min. 3 Zeichen)", color = ShieldColors.TextMuted, fontSize = 13.sp) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    placeholder = {
+                        Text(
+                            "z. B. wort1, wort2, wort3\noder je eine Zeile...",
+                            color = ShieldColors.TextMuted,
+                            fontSize = 13.sp
+                        )
+                    },
+                    minLines = 1,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ShieldColors.Crimson,
+                        focusedBorderColor = ShieldColors.OpalIndigo,
                         unfocusedBorderColor = ShieldColors.Border,
                         focusedContainerColor = ShieldColors.Surface,
                         unfocusedContainerColor = ShieldColors.Surface,
@@ -331,16 +366,16 @@ fun FilterTab(
                 )
                 Button(
                     onClick = {
-                        if (keywordInput.trim().length >= 3) {
+                        if (keywordInput.trim().length >= 2) {
                             onAddCustomKeyword(keywordInput)
                             keywordInput = ""
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = ShieldColors.Crimson),
-                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ShieldColors.OpalIndigo),
+                    shape = RoundedCornerShape(16.dp),
                     contentPadding = PaddingValues(15.dp)
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Hinzufügen", tint = Color.White)
+                    Icon(Icons.Rounded.Add, contentDescription = "Wörter hinzufügen", tint = Color.White)
                 }
             }
         }

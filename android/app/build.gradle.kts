@@ -12,8 +12,8 @@ android {
         applicationId = "com.ironshield.blocker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.7.5"
+        versionCode = 20
+        versionName = "1.7.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

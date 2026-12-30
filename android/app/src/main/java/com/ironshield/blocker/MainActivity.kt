@@ -486,7 +486,15 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         },
-                        onAddCustomKeyword = { kw -> prefs.addCustomKeyword(kw) },
+                        onAddCustomKeyword = { kw ->
+                            val added = prefs.addCustomKeywordsBulk(kw)
+                            val msg = when {
+                                added == 1 -> "1 Wort zur Blockliste hinzugefügt (dauerhaft gesperrt)."
+                                added > 1 -> "$added Wörter zur Blockliste hinzugefügt (dauerhaft gesperrt)."
+                                else -> "Kein neues Wort hinzugefügt (min. 2 Zeichen / bereits vorhanden)."
+                            }
+                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                        },
                         onRemoveCustomKeyword = { kw ->
                             if (!prefs.removeCustomKeyword(kw)) {
                                 promptHoldToUnlock("Gesperrtes Keyword entfernen") {

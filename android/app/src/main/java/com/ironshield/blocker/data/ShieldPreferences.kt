@@ -330,22 +330,27 @@ class ShieldPreferences(context: Context) {
         prefs.getStringSet(KEY_CUSTOM_DOMAINS, emptySet())?.toSet() ?: emptySet()
 
     fun addCustomKeyword(keyword: String) {
-        val cleaned = keyword.trim().lowercase()
-        if (cleaned.length < 3) return
-        val updated = getCustomKeywords().toMutableSet()
-        updated.add(cleaned)
-        prefs.edit().putStringSet(KEY_CUSTOM_KEYWORDS, updated).apply()
-        refreshState()
+        addCustomKeywordsBulk(keyword)
     }
 
-    fun removeCustomKeyword(keyword: String): Boolean {
-        if (isProtectionActive() && !isTemporarilyUnlocked()) return false
+    fun addCustomKeywordsBulk(rawInput: String): Int {
+        val parts = rawInput
+            .split(',', ';', '\n', '\r')
+            .map { it.trim().lowercase() }
+            .filter { it.length >= 2 }
+        if (parts.isEmpty()) return 0
         val updated = getCustomKeywords().toMutableSet()
-        updated.remove(keyword)
-        prefs.edit().putStringSet(KEY_CUSTOM_KEYWORDS, updated).apply()
-        refreshState()
-        return true
+        val beforeSize = updated.size
+        updated.addAll(parts)
+        val addedCount = updated.size - beforeSize
+        if (addedCount > 0) {
+            prefs.edit().putStringSet(KEY_CUSTOM_KEYWORDS, updated).apply()
+            refreshState()
+        }
+        return addedCount
     }
+
+    fun removeCustomKeyword(keyword: String): Boolean = false
 
     fun getCustomKeywords(): Set<String> =
         prefs.getStringSet(KEY_CUSTOM_KEYWORDS, emptySet())?.toSet() ?: emptySet()
