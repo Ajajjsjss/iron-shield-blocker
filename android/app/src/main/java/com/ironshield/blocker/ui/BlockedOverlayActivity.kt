@@ -102,7 +102,7 @@ class BlockedOverlayActivity : ComponentActivity() {
         private var activeDetail: String = "Bleib stark und fokussiert."
 
         @Volatile
-        private var activeQuote: String = "Sei ein Mann – beherrsche deine Triebe, nicht andersherum."
+        private var activeQuote: String = QuoteRepository.quotes.first()
 
         fun isLockActive(): Boolean {
             return android.os.SystemClock.elapsedRealtime() < lockUntilElapsedMs
@@ -125,21 +125,6 @@ class BlockedOverlayActivity : ComponentActivity() {
                 putExtra(EXTRA_DETAIL, activeDetail)
             }
         }
-
-        private val MOTIVATIONAL_QUOTES = listOf(
-            "Sei ein Mann – beherrsche deine Triebe, nicht andersherum.",
-            "Echte Stärke zeigt sich genau dann, wenn niemand zuschaut.",
-            "Ein Mann mit Kontrolle über seinen Geist ist nicht aufzuhalten.",
-            "Männlichkeit heißt Verantwortung. Übernimm sie jetzt.",
-            "Steh für dich selbst ein. Kein kurzer Kick ist deine Selbstachtung wert.",
-            "Werde der Mann, auf den du in 5 Jahren stolz sein kannst.",
-            "Harte Entscheidungen heute bauen einen starken Mann morgen.",
-            "Schwache geben dem Impuls nach. Starke ziehen durch.",
-            "Schütze deinen Fokus, deine Energie und deine Disziplin.",
-            "Kurz durchatmen. Du bist ein Mann mit Zielen – bleib auf Kurs.",
-            "Jedes Nein zu Ablenkung ist ein Ja zu deiner Zukunft.",
-            "In 10 Minuten wirst du stolz sein, dass du hier gestoppt hast."
-        )
     }
 
     private var canDismissNow = false
@@ -211,7 +196,7 @@ class BlockedOverlayActivity : ComponentActivity() {
             activeTitle = intent?.getStringExtra(EXTRA_TITLE) ?: "Zugriff blockiert"
             activeSubtitle = intent?.getStringExtra(EXTRA_SUBTITLE) ?: "Dieser Inhalt ist durch Iron Shield gesperrt."
             activeDetail = intent?.getStringExtra(EXTRA_DETAIL) ?: "Bleib stark und fokussiert."
-            activeQuote = MOTIVATIONAL_QUOTES.random()
+            activeQuote = QuoteRepository.nextQuote()
             activeSessionKey = System.nanoTime()
             lockUntilElapsedMs = nowElapsed + MANDATORY_PAUSE_MS
         }

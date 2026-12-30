@@ -2,7 +2,7 @@
   "version": "1.4.4",
   "downloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/IronShield.exe",
   "notes": "Erlaubt repack-games.com, repackgames.com und online-fix.me über ungefiltertes Cloudflare DoH in hosts (umgeht 1.1.1.3 Fehlblockierungen). 18+-Schutz bleibt 100 % aktiv.",
-  "androidVersion": "1.7.1",
-  "androidDownloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.7.1.apk",
-  "androidNotes": "10-Sekunden-Sperrbildschirm ist jetzt echt unabschließbar: Home-Taste, App-Umschalter oder Wechsel zu einer anderen App ziehen den Block-Screen sofort zurück, bis der Countdown bei 0s ist."
+  "androidVersion": "1.7.2",
+  "androidDownloadUrl": "https://github.com/Ajajjsjss/iron-shield-blocker/raw/main/downloads/Iron-Shield-v1.7.2.apk",
+  "androidNotes": "Echtes Topmost-Overlay (TYPE_ACCESSIBILITY_OVERLAY) direkt über allen Browsern & Apps, 32 tiefgründige Disziplin-/Stoiker-/Masculinity-Quotes, Opal-Focus Frosted-Glass & GPU-Blur-Effekte, 10-Sekunden-Pflichtpause."
 }

@@ -274,40 +274,74 @@ fun DashboardTab(
             }
         }
 
-        // Main Hero Shield Card
+        // Main Hero Shield Card (Opal Focus Frosted Glass)
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(RoundedCornerShape(28.dp))
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                accent.copy(alpha = 0.20f),
-                                ShieldColors.Surface,
-                                ShieldColors.Surface
+                                ShieldColors.OpalIndigo.copy(alpha = 0.20f),
+                                Color.White.copy(alpha = 0.05f),
+                                ShieldColors.Surface.copy(alpha = 0.92f)
                             )
                         )
                     )
-                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(26.dp))
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.28f),
+                                ShieldColors.OpalIndigo.copy(alpha = 0.22f),
+                                Color.White.copy(alpha = 0.05f)
+                            )
+                        ),
+                        shape = RoundedCornerShape(28.dp)
+                    )
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    // Ambient outer halo
+                    // Ambient outer Opal Aurora blurred halo
                     Box(
                         modifier = Modifier
-                            .size(104.dp)
+                            .size(116.dp)
                             .scale(pulseScale)
                             .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.11f))
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(
+                                        accent.copy(alpha = 0.34f),
+                                        ShieldColors.OpalIndigo.copy(alpha = 0.16f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
                     )
                     Box(
                         modifier = Modifier
-                            .size(80.dp)
+                            .size(82.dp)
                             .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.18f))
-                            .border(2.dp, accent.copy(alpha = 0.9f), CircleShape),
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.12f),
+                                        accent.copy(alpha = 0.18f)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.5f),
+                                        accent.copy(alpha = 0.85f)
+                                    )
+                                ),
+                                shape = CircleShape
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

@@ -150,6 +150,7 @@ class ShieldAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         isRunning = false
+        TopmostBlockOverlayManager.dismissIfSafe(this)
         guardianScope?.cancel()
         guardianScope = null
         super.onDestroy()
@@ -221,8 +222,12 @@ class ShieldAccessibilityService : AccessibilityService() {
         // Fast-path exit for our own app
         if (pkg == packageName) return
 
-        // Hard-lock the 10-second Block Screen: if user hits Home, Recents, or switches apps
-        // before the 10 seconds are over, pull the Block Screen right back without resetting it!
+        // Topmost TYPE_ACCESSIBILITY_OVERLAY is already pinned above everything during the 10s lock
+        if (TopmostBlockOverlayManager.isLockActive()) {
+            return
+        }
+
+        // Hard-lock the 10-second Block Screen fallback Activity if active
         if (BlockedOverlayActivity.isLockActive()) {
             try {
                 startActivity(BlockedOverlayActivity.buildBringToFrontIntent(this))
@@ -567,20 +572,18 @@ class ShieldAccessibilityService : AccessibilityService() {
             return
         }
 
-        val launchOverlay = Runnable {
-            try {
-                startActivity(intent)
-            } catch (e: Exception) {
-                Log.e(TAG, "Could not launch BlockedOverlayActivity: ${e.message}")
-            }
-        }
-
         if (pressBackFirst) {
             performGlobalAction(GLOBAL_ACTION_BACK)
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(launchOverlay, 120L)
-        } else {
-            android.os.Handler(android.os.Looper.getMainLooper()).post(launchOverlay)
         }
+
+        // Always render the true topmost TYPE_ACCESSIBILITY_OVERLAY immediately above
+        // browsers (Chrome, Opera GX, Brave, Firefox, Samsung Internet) & all apps!
+        TopmostBlockOverlayManager.show(
+            service = this,
+            title = title,
+            subtitle = subtitle,
+            detail = detail
+        )
     }
 
     private fun resolveAppLabel(pkg: String): String {
