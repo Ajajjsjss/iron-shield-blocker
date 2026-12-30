@@ -8,12 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RadialGradient
 import android.graphics.RectF
-import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.graphics.Typeface
@@ -31,7 +29,6 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -39,12 +36,9 @@ import com.ironshield.blocker.MainActivity
 import com.ironshield.blocker.ui.QuoteRepository
 
 /**
- * True topmost TYPE_ACCESSIBILITY_OVERLAY block screen that renders directly above
- * ALL apps, browsers (Chrome, Opera GX, Brave, Firefox, Samsung Internet), Recents,
- * and system dialogs with ZERO Background Activity Launch restrictions.
- *
- * Designed in Opal Focus frosted-glass style with ambient aurora blur, deep quotes,
- * smooth entrance animations, and a mandatory 10-second reflection lock.
+ * Ultra-fast, zero-jank topmost TYPE_ACCESSIBILITY_OVERLAY block screen.
+ * Appears instantaneously (< 1 frame) directly above ALL apps & browsers with NO
+ * heavy GPU RenderEffect blur and ZERO per-frame shader allocations.
  */
 object TopmostBlockOverlayManager {
 
@@ -66,7 +60,7 @@ object TopmostBlockOverlayManager {
     private var currentAnimator: AnimatorSet? = null
 
     @Volatile
-    private var breathAnimator: ValueAnimator? = null
+    private var breathAnimator: AnimatorSet? = null
 
     fun isShowing(): Boolean = overlayView != null
 
@@ -78,15 +72,14 @@ object TopmostBlockOverlayManager {
         subtitle: String,
         detail: String
     ) {
-        mainHandler.post {
+        val runShow = Runnable {
             try {
-                // If already showing an active lock overlay, do NOT reset the timer or duplicate it
                 if (overlayView != null) {
-                    if (isLockActive()) return@post
+                    if (isLockActive()) return@Runnable
                     dismissInternal(service)
                 }
 
-                val wm = service.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return@post
+                val wm = service.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return@Runnable
                 val quote = QuoteRepository.nextQuote()
                 lockUntilElapsedMs = SystemClock.elapsedRealtime() + MANDATORY_PAUSE_MS
 
@@ -129,7 +122,7 @@ object TopmostBlockOverlayManager {
                         WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                         WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                         WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
-                    PixelFormat.TRANSLUCENT
+                    PixelFormat.OPAQUE
                 ).apply {
                     gravity = Gravity.CENTER
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -146,10 +139,21 @@ object TopmostBlockOverlayManager {
                 lockUntilElapsedMs = 0L
             }
         }
+
+        // Execute immediately if already on main thread (saves a full frame latency!)
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            runShow.run()
+        } else {
+            mainHandler.post(runShow)
+        }
     }
 
     fun dismissIfSafe(context: Context) {
-        mainHandler.post { dismissInternal(context) }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            dismissInternal(context)
+        } else {
+            mainHandler.post { dismissInternal(context) }
+        }
     }
 
     private fun dismissInternal(context: Context) {
@@ -188,7 +192,6 @@ object TopmostBlockOverlayManager {
     ): View {
         val root = object : FrameLayout(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-                // Consume BACK / MENU / APP_SWITCH keys during the 10-second reflection lock
                 if (isLockActive() &&
                     (event.keyCode == KeyEvent.KEYCODE_BACK ||
                         event.keyCode == KeyEvent.KEYCODE_APP_SWITCH ||
@@ -203,24 +206,17 @@ object TopmostBlockOverlayManager {
                 return super.dispatchKeyEvent(event)
             }
         }.apply {
-            setBackgroundColor(Color.parseColor("#FA050507"))
+            setBackgroundColor(Color.parseColor("#050507"))
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
-            alpha = 0f
+            // Instant opaque appearance — zero delay before covering browser/app!
+            alpha = 1f
         }
 
-        // 1. Ambient Opal Aurora Blur Background Layer
+        // 1. Precomputed Hardware-Layered Aurora Glow (zero GPU blur cost, zero per-frame allocations!)
         val auroraView = OpalAuroraView(context).apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setRenderEffect(
-                    RenderEffect.createBlurEffect(
-                        90f,
-                        90f,
-                        Shader.TileMode.CLAMP
-                    )
-                )
-            }
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
         }
         root.addView(
             auroraView,
@@ -230,29 +226,33 @@ object TopmostBlockOverlayManager {
             )
         )
 
-        val breath = ValueAnimator.ofFloat(0.92f, 1.12f).apply {
+        // Cheap GPU-only scale breathing animation (no onDraw re-execution!)
+        val scaleXAnim = ObjectAnimator.ofFloat(auroraView, View.SCALE_X, 0.96f, 1.08f).apply {
             duration = 3200L
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
             interpolator = AccelerateDecelerateInterpolator()
-            addUpdateListener {
-                auroraView.pulse = it.animatedValue as Float
-                auroraView.invalidate()
-            }
+        }
+        val scaleYAnim = ObjectAnimator.ofFloat(auroraView, View.SCALE_Y, 0.96f, 1.08f).apply {
+            duration = 3200L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
+        }
+        breathAnimator = AnimatorSet().apply {
+            playTogether(scaleXAnim, scaleYAnim)
             start()
         }
-        breathAnimator = breath
 
         // 2. Centered Content Column
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(context, 24f), dp(context, 36f), dp(context, 24f), dp(context, 36f))
-            translationY = dp(context, 28f).toFloat()
-            alpha = 0f
+            translationY = dp(context, 14f).toFloat()
+            alpha = 0.25f
         }
 
-        // Countdown Progress Ring + Seconds
         val ringSize = dp(context, 134f)
         val ringContainer = FrameLayout(context)
         val ringView = CountdownRingView(context)
@@ -263,14 +263,8 @@ object TopmostBlockOverlayManager {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             gravity = Gravity.CENTER
         }
-        ringContainer.addView(
-            ringView,
-            FrameLayout.LayoutParams(ringSize, ringSize, Gravity.CENTER)
-        )
-        ringContainer.addView(
-            countdownText,
-            FrameLayout.LayoutParams(ringSize, ringSize, Gravity.CENTER)
-        )
+        ringContainer.addView(ringView, FrameLayout.LayoutParams(ringSize, ringSize, Gravity.CENTER))
+        ringContainer.addView(countdownText, FrameLayout.LayoutParams(ringSize, ringSize, Gravity.CENTER))
         content.addView(
             ringContainer,
             LinearLayout.LayoutParams(ringSize, ringSize).apply {
@@ -278,7 +272,6 @@ object TopmostBlockOverlayManager {
             }
         )
 
-        // Opal Focus Pill Badge
         val badgeView = TextView(context).apply {
             text = "MOMENT DURCHATMEN"
             setTextColor(Color.parseColor("#A59BFF"))
@@ -302,7 +295,6 @@ object TopmostBlockOverlayManager {
             }
         )
 
-        // Title
         val titleView = TextView(context).apply {
             text = title
             setTextColor(Color.parseColor("#F8FAFC"))
@@ -321,7 +313,6 @@ object TopmostBlockOverlayManager {
             }
         )
 
-        // Subtitle
         val subtitleView = TextView(context).apply {
             text = subtitle
             setTextColor(Color.parseColor("#FB7185"))
@@ -339,17 +330,14 @@ object TopmostBlockOverlayManager {
             }
         )
 
-        // Frosted Crystalline Quote Card
+        // Crystalline Frosted Quote Card
         val quoteCard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(context, 22f), dp(context, 22f), dp(context, 22f), dp(context, 22f))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    Color.parseColor("#1DFFFFFF"),
-                    Color.parseColor("#0DFFFFFF")
-                )
+                intArrayOf(Color.parseColor("#1DFFFFFF"), Color.parseColor("#0DFFFFFF"))
             ).apply {
                 cornerRadius = dp(context, 24f).toFloat()
                 setStroke(dp(context, 1f), Color.parseColor("#38FFFFFF"))
@@ -391,11 +379,8 @@ object TopmostBlockOverlayManager {
             }
         )
 
-        val divider = View(context).apply {
-            setBackgroundColor(Color.parseColor("#22FFFFFF"))
-        }
         quoteCard.addView(
-            divider,
+            View(context).apply { setBackgroundColor(Color.parseColor("#22FFFFFF")) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 1f)).apply {
                 bottomMargin = dp(context, 12f)
             }
@@ -426,7 +411,6 @@ object TopmostBlockOverlayManager {
             }
         )
 
-        // Primary Locked Action Button
         val homeBtn = TextView(context).apply {
             text = "Bitte lesen (10s)"
             setTextColor(Color.parseColor("#6B7280"))
@@ -451,12 +435,10 @@ object TopmostBlockOverlayManager {
             }
         )
 
-        // Secondary Locked Button
         val openAppBtn = TextView(context).apply {
             text = "Noch 10s gesperrt"
             setTextColor(Color.parseColor("#6B7280"))
             textSize = 14.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             gravity = Gravity.CENTER
             isEnabled = false
             background = GradientDrawable().apply {
@@ -483,27 +465,23 @@ object TopmostBlockOverlayManager {
             )
         )
 
-        // Smooth Opal Blend-In Animation
-        val rootFade = ObjectAnimator.ofFloat(root, View.ALPHA, 0f, 1f).apply {
-            duration = 280L
-            interpolator = DecelerateInterpolator()
-        }
-        val contentFade = ObjectAnimator.ofFloat(content, View.ALPHA, 0f, 1f).apply {
-            duration = 460L
-            startDelay = 60L
-            interpolator = DecelerateInterpolator()
-        }
-        val contentSlide = ObjectAnimator.ofFloat(content, View.TRANSLATION_Y, dp(context, 28f).toFloat(), 0f).apply {
-            duration = 480L
-            startDelay = 60L
-            interpolator = DecelerateInterpolator()
-        }
+        // Snappy 140ms Opal Blend-In on the content card (background is ALREADY instant!)
         currentAnimator = AnimatorSet().apply {
-            playTogether(rootFade, contentFade, contentSlide)
+            playTogether(
+                ObjectAnimator.ofFloat(content, View.ALPHA, 0.25f, 1f).apply {
+                    duration = 140L
+                    interpolator = DecelerateInterpolator()
+                },
+                ObjectAnimator.ofFloat(content, View.TRANSLATION_Y, dp(context, 14f).toFloat(), 0f).apply {
+                    duration = 160L
+                    interpolator = DecelerateInterpolator()
+                }
+            )
             start()
         }
 
-        // Smooth 10-second countdown updater
+        // Smooth 10-second countdown updater (65ms interval = crisp & ultra-low CPU)
+        var lastShownSec = 10
         val tick = object : Runnable {
             override fun run() {
                 if (overlayView == null) return
@@ -514,10 +492,13 @@ object TopmostBlockOverlayManager {
 
                 val remSec = ((remMs + 999L) / 1000L).toInt().coerceAtLeast(0)
                 if (remMs > 0L) {
-                    countdownText.text = "${remSec}s"
-                    homeBtn.text = "Bitte lesen (${remSec}s)"
-                    openAppBtn.text = "Noch ${remSec}s gesperrt"
-                    mainHandler.postDelayed(this, 45L)
+                    if (remSec != lastShownSec) {
+                        lastShownSec = remSec
+                        countdownText.text = "${remSec}s"
+                        homeBtn.text = "Bitte lesen (${remSec}s)"
+                        openAppBtn.text = "Noch ${remSec}s gesperrt"
+                    }
+                    mainHandler.postDelayed(this, 65L)
                 } else {
                     countdownText.text = "✓"
                     countdownText.setTextColor(Color.parseColor("#34D399"))
@@ -534,10 +515,7 @@ object TopmostBlockOverlayManager {
                     homeBtn.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                     homeBtn.background = GradientDrawable(
                         GradientDrawable.Orientation.LEFT_RIGHT,
-                        intArrayOf(
-                            Color.parseColor("#8B7CFF"),
-                            Color.parseColor("#6D5EF5")
-                        )
+                        intArrayOf(Color.parseColor("#8B7CFF"), Color.parseColor("#6D5EF5"))
                     ).apply {
                         cornerRadius = dp(context, 18f).toFloat()
                     }
@@ -558,61 +536,52 @@ object TopmostBlockOverlayManager {
         return root
     }
 
+    /**
+     * Precomputed static radial gradients cached on onSizeChanged() so onDraw()
+     * runs with ZERO object allocations and ZERO blur pass overhead.
+     */
     private class OpalAuroraView(context: Context) : View(context) {
-        var pulse: Float = 1f
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val p1 = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val p2 = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val p3 = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var cx1 = 0f; private var cy1 = 0f; private var r1 = 0f
+        private var cx2 = 0f; private var cy2 = 0f; private var r2 = 0f
+        private var cx3 = 0f; private var cy3 = 0f; private var r3 = 0f
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            val wf = w.toFloat()
+            val hf = h.toFloat()
+            cx1 = wf * 0.48f; cy1 = hf * 0.22f; r1 = wf * 0.78f
+            cx2 = wf * 0.82f; cy2 = hf * 0.78f; r2 = wf * 0.65f
+            cx3 = wf * 0.14f; cy3 = hf * 0.62f; r3 = wf * 0.56f
+
+            p1.shader = RadialGradient(
+                cx1, cy1, r1,
+                intArrayOf(Color.parseColor("#668B7CFF"), Color.parseColor("#1A38BDF8"), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.52f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            p2.shader = RadialGradient(
+                cx2, cy2, r2,
+                intArrayOf(Color.parseColor("#3BFB7185"), Color.TRANSPARENT),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            p3.shader = RadialGradient(
+                cx3, cy3, r3,
+                intArrayOf(Color.parseColor("#2E38BDF8"), Color.TRANSPARENT),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val w = width.toFloat()
-            val h = height.toFloat()
-            if (w <= 0f || h <= 0f) return
-
-            // Top Indigo Opal Orb
-            val r1 = w * 0.62f * pulse
-            paint.shader = RadialGradient(
-                w * 0.48f,
-                h * 0.22f,
-                r1,
-                intArrayOf(
-                    Color.parseColor("#778B7CFF"),
-                    Color.parseColor("#2238BDF8"),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0f, 0.55f, 1f),
-                Shader.TileMode.CLAMP
-            )
-            canvas.drawCircle(w * 0.48f, h * 0.22f, r1, paint)
-
-            // Bottom Rose/Crimson Accent Orb
-            val r2 = w * 0.52f * (2f - pulse * 0.85f)
-            paint.shader = RadialGradient(
-                w * 0.82f,
-                h * 0.78f,
-                r2,
-                intArrayOf(
-                    Color.parseColor("#44FB7185"),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0f, 1f),
-                Shader.TileMode.CLAMP
-            )
-            canvas.drawCircle(w * 0.82f, h * 0.78f, r2, paint)
-
-            // Subtle Left Cyan Aurora Orb
-            val r3 = w * 0.44f * pulse
-            paint.shader = RadialGradient(
-                w * 0.14f,
-                h * 0.62f,
-                r3,
-                intArrayOf(
-                    Color.parseColor("#3338BDF8"),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0f, 1f),
-                Shader.TileMode.CLAMP
-            )
-            canvas.drawCircle(w * 0.14f, h * 0.62f, r3, paint)
+            if (r1 <= 0f) return
+            canvas.drawCircle(cx1, cy1, r1, p1)
+            canvas.drawCircle(cx2, cy2, r2, p2)
+            canvas.drawCircle(cx3, cy3, r3, p3)
         }
     }
 

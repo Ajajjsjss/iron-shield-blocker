@@ -35,7 +35,8 @@ class ShieldAccessibilityService : AccessibilityService() {
         private const val TAG = "ShieldAccessibility"
         private const val BLOCK_COOLDOWN_MS = 650L
         private const val GUARDIAN_INTERVAL_MS = 2500L
-        private const val MAX_TRAVERSAL_NODES = 120
+        private const val MAX_TRAVERSAL_NODES = 60
+        private const val CONTENT_SCAN_THROTTLE_MS = 120L
 
         @Volatile
         var isRunning: Boolean = false
@@ -137,6 +138,7 @@ class ShieldAccessibilityService : AccessibilityService() {
     private lateinit var prefs: ShieldPreferences
     private var lastBlockTriggeredElapsedMs: Long = 0L
     private var lastGuardianCheckElapsedMs: Long = 0L
+    private var lastBrowserScanElapsedMs: Long = 0L
     private var guardianScope: CoroutineScope? = null
 
     override fun onServiceConnected() {
@@ -269,8 +271,15 @@ class ShieldAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 3. Browser URL, Keyword & Incognito Blocker (lightly throttled for smooth scrolling)
+        // 3. Browser URL, Keyword & Incognito Blocker (instant on window/text change, throttled on scroll)
         if (isBrowserPkg) {
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastBrowserScanElapsedMs < CONTENT_SCAN_THROTTLE_MS) return
+                lastBrowserScanElapsedMs = now
+            } else {
+                lastBrowserScanElapsedMs = SystemClock.elapsedRealtime()
+            }
             inspectBrowserWindow(
                 root = root,
                 customDomains = state.customDomains,
@@ -544,19 +553,6 @@ class ShieldAccessibilityService : AccessibilityService() {
         if (now - lastBlockTriggeredElapsedMs < BLOCK_COOLDOWN_MS) return
         lastBlockTriggeredElapsedMs = now
 
-        prefs.recordBlockedAttempt(loggedItem)
-
-        val intent = Intent(this, BlockedOverlayActivity::class.java).apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-            )
-            putExtra(BlockedOverlayActivity.EXTRA_TITLE, title)
-            putExtra(BlockedOverlayActivity.EXTRA_SUBTITLE, subtitle)
-            putExtra(BlockedOverlayActivity.EXTRA_DETAIL, detail)
-        }
-
         if (lockScreenToo) {
             if (pressBackFirst) {
                 performGlobalAction(GLOBAL_ACTION_BACK)
@@ -569,21 +565,23 @@ class ShieldAccessibilityService : AccessibilityService() {
                 }
             } catch (_: Exception) {
             }
+            guardianScope?.launch { prefs.recordBlockedAttempt(loggedItem) }
             return
         }
 
-        if (pressBackFirst) {
-            performGlobalAction(GLOBAL_ACTION_BACK)
-        }
-
-        // Always render the true topmost TYPE_ACCESSIBILITY_OVERLAY immediately above
-        // browsers (Chrome, Opera GX, Brave, Firefox, Samsung Internet) & all apps!
+        // Show topmost overlay FIRST on the current frame (< 16ms), zero SharedPreferences wait!
         TopmostBlockOverlayManager.show(
             service = this,
             title = title,
             subtitle = subtitle,
             detail = detail
         )
+
+        if (pressBackFirst) {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+
+        guardianScope?.launch { prefs.recordBlockedAttempt(loggedItem) }
     }
 
     private fun resolveAppLabel(pkg: String): String {
