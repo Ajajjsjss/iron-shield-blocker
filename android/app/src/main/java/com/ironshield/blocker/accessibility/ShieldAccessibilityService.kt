@@ -221,6 +221,16 @@ class ShieldAccessibilityService : AccessibilityService() {
         // Fast-path exit for our own app
         if (pkg == packageName) return
 
+        // Hard-lock the 10-second Block Screen: if user hits Home, Recents, or switches apps
+        // before the 10 seconds are over, pull the Block Screen right back without resetting it!
+        if (BlockedOverlayActivity.isLockActive()) {
+            try {
+                startActivity(BlockedOverlayActivity.buildBringToFrontIntent(this))
+            } catch (_: Exception) {
+            }
+            return
+        }
+
         // Lock-free in-memory state read (avoids SharedPreferences allocations per event!)
         val state = prefs.state.value
         if (state.isTemporarilyUnlocked) return

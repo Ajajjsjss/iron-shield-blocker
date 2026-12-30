@@ -83,7 +83,48 @@ class BlockedOverlayActivity : ComponentActivity() {
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_SUBTITLE = "extra_subtitle"
         const val EXTRA_DETAIL = "extra_detail"
+        private const val MANDATORY_PAUSE_MS = 10_000L
         private const val MANDATORY_PAUSE_SECONDS = 10
+
+        @Volatile
+        private var lockUntilElapsedMs: Long = 0L
+
+        @Volatile
+        private var activeSessionKey: Long = 0L
+
+        @Volatile
+        private var activeTitle: String = "Zugriff blockiert"
+
+        @Volatile
+        private var activeSubtitle: String = "Dieser Inhalt ist durch Iron Shield gesperrt."
+
+        @Volatile
+        private var activeDetail: String = "Bleib stark und fokussiert."
+
+        @Volatile
+        private var activeQuote: String = "Sei ein Mann – beherrsche deine Triebe, nicht andersherum."
+
+        fun isLockActive(): Boolean {
+            return android.os.SystemClock.elapsedRealtime() < lockUntilElapsedMs
+        }
+
+        fun getRemainingLockMs(): Long {
+            return (lockUntilElapsedMs - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        }
+
+        fun buildBringToFrontIntent(context: android.content.Context): Intent {
+            return Intent(context, BlockedOverlayActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
+                )
+                putExtra(EXTRA_TITLE, activeTitle)
+                putExtra(EXTRA_SUBTITLE, activeSubtitle)
+                putExtra(EXTRA_DETAIL, activeDetail)
+            }
+        }
 
         private val MOTIVATIONAL_QUOTES = listOf(
             "Sei ein Mann – beherrsche deine Triebe, nicht andersherum.",
@@ -105,12 +146,13 @@ class BlockedOverlayActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (canDismissNow) {
+                    if (canDismissNow && !isLockActive()) {
                         navigateToHome()
                     }
                     // Ignore Back press during the mandatory 10-second reflection pause
@@ -118,16 +160,41 @@ class BlockedOverlayActivity : ComponentActivity() {
             }
         )
 
-        renderFromIntent(intent, System.nanoTime())
+        renderFromIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        renderFromIntent(intent, System.nanoTime())
+        renderFromIntent(intent)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (isLockActive()) {
+            try {
+                startActivity(buildBringToFrontIntent(this))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (isLockActive()) {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (isLockActive()) {
+                    try {
+                        startActivity(buildBringToFrontIntent(this))
+                    } catch (_: Exception) {
+                    }
+                }
+            }, 90L)
+        }
     }
 
     private fun navigateToHome() {
+        lockUntilElapsedMs = 0L
         val homeIntent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_HOME)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -136,29 +203,37 @@ class BlockedOverlayActivity : ComponentActivity() {
         finish()
     }
 
-    private fun renderFromIntent(intent: Intent?, sessionKey: Long) {
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "Zugriff blockiert"
-        val subtitle = intent?.getStringExtra(EXTRA_SUBTITLE) ?: "Dieser Inhalt ist durch Iron Shield gesperrt."
-        val detail = intent?.getStringExtra(EXTRA_DETAIL) ?: "Bleib stark und fokussiert."
-        val quote = MOTIVATIONAL_QUOTES.random()
+    private fun renderFromIntent(intent: Intent?) {
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val reusingExistingLock = nowElapsed < lockUntilElapsedMs
 
-        canDismissNow = false
+        if (!reusingExistingLock) {
+            activeTitle = intent?.getStringExtra(EXTRA_TITLE) ?: "Zugriff blockiert"
+            activeSubtitle = intent?.getStringExtra(EXTRA_SUBTITLE) ?: "Dieser Inhalt ist durch Iron Shield gesperrt."
+            activeDetail = intent?.getStringExtra(EXTRA_DETAIL) ?: "Bleib stark und fokussiert."
+            activeQuote = MOTIVATIONAL_QUOTES.random()
+            activeSessionKey = System.nanoTime()
+            lockUntilElapsedMs = nowElapsed + MANDATORY_PAUSE_MS
+        }
+
+        canDismissNow = !isLockActive()
 
         setContent {
             IronShieldTheme {
                 OpalBlockedScreenContent(
-                    sessionKey = sessionKey,
-                    title = title,
-                    subtitle = subtitle,
-                    detail = detail,
-                    quote = quote,
+                    sessionKey = activeSessionKey,
+                    title = activeTitle,
+                    subtitle = activeSubtitle,
+                    detail = activeDetail,
+                    quote = activeQuote,
                     pauseSeconds = MANDATORY_PAUSE_SECONDS,
                     onCanDismissChanged = { allowed -> canDismissNow = allowed },
                     onGoHome = {
-                        if (canDismissNow) navigateToHome()
+                        if (canDismissNow && !isLockActive()) navigateToHome()
                     },
                     onOpenIronShield = {
-                        if (canDismissNow) {
+                        if (canDismissNow && !isLockActive()) {
+                            lockUntilElapsedMs = 0L
                             startActivity(
                                 Intent(this, MainActivity::class.java).apply {
                                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -191,17 +266,18 @@ private fun OpalBlockedScreenContent(
     val totalMs = pauseSeconds * 1000L
 
     LaunchedEffect(sessionKey) {
-        onCanDismissChanged(false)
         visible = true
-        val startMs = System.currentTimeMillis()
         while (true) {
-            val nowElapsed = (System.currentTimeMillis() - startMs).coerceAtMost(totalMs)
+            val remMs = BlockedOverlayActivity.getRemainingLockMs()
+            val nowElapsed = (totalMs - remMs).coerceIn(0L, totalMs)
             elapsedMs = nowElapsed
-            val remSec = (((totalMs - nowElapsed) + 999L) / 1000L).toInt().coerceAtLeast(0)
+            val remSec = ((remMs + 999L) / 1000L).toInt().coerceAtLeast(0)
             remainingSeconds = remSec
-            if (nowElapsed >= totalMs) {
+            if (remMs <= 0L) {
                 onCanDismissChanged(true)
                 break
+            } else {
+                onCanDismissChanged(false)
             }
             delay(50L)
         }
