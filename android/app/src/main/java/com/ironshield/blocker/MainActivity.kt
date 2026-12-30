@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -241,12 +242,14 @@ class MainActivity : ComponentActivity() {
             triggerUpdateFlow(silentIfUpToDate = true)
         }
 
-        // 1-second live refresh for countdowns, unlock window & permission badges
+        // Fast background refresh for permission badges (off main thread for silky-smooth 60/120fps UI)
         LaunchedEffect(Unit) {
             while (true) {
-                prefs.refreshState()
-                permissions = SystemGuardUtils.checkPermissions(this@MainActivity)
-                delay(1000L)
+                val updatedPerms = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    SystemGuardUtils.checkPermissions(this@MainActivity)
+                }
+                permissions = updatedPerms
+                delay(3000L)
             }
         }
 
@@ -298,27 +301,36 @@ class MainActivity : ComponentActivity() {
                                 Text(
                                     text = tab.label,
                                     fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = ShieldColors.Crimson,
-                                selectedTextColor = ShieldColors.Crimson,
+                                selectedIconColor = ShieldColors.OpalIndigo,
+                                selectedTextColor = ShieldColors.TextPrimary,
                                 unselectedIconColor = ShieldColors.TextMuted,
                                 unselectedTextColor = ShieldColors.TextMuted,
-                                indicatorColor = ShieldColors.Crimson.copy(alpha = 0.14f)
+                                indicatorColor = ShieldColors.OpalIndigo.copy(alpha = 0.16f)
                             )
                         )
                     }
                 }
             }
         ) { innerPadding ->
-            Box(
+            androidx.compose.animation.AnimatedContent(
+                targetState = currentTabIndex,
+                transitionSpec = {
+                    androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(160)
+                    ) togetherWith androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(120)
+                    )
+                },
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                when (MainTab.entries[currentTabIndex]) {
+                    .padding(innerPadding),
+                label = "tabTransition"
+            ) { tabIdx ->
+                when (MainTab.entries[tabIdx]) {
                     MainTab.DASHBOARD -> DashboardTab(
                         state = state,
                         permissions = permissions,

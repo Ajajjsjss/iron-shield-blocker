@@ -163,9 +163,9 @@ fun AppBlockerTab(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = ShieldColors.Crimson,
+                focusedBorderColor = ShieldColors.OpalIndigo,
                 unfocusedBorderColor = ShieldColors.Border,
                 focusedContainerColor = ShieldColors.Surface,
                 unfocusedContainerColor = ShieldColors.Surface,
@@ -192,7 +192,7 @@ fun AppBlockerTab(
                     },
                     shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = ShieldColors.Crimson,
+                        selectedContainerColor = ShieldColors.OpalIndigo,
                         selectedLabelColor = Color.White,
                         containerColor = ShieldColors.Surface,
                         labelColor = ShieldColors.TextSecondary
@@ -201,7 +201,7 @@ fun AppBlockerTab(
                         enabled = true,
                         selected = selectedFilter == chip,
                         borderColor = ShieldColors.Border,
-                        selectedBorderColor = ShieldColors.Crimson
+                        selectedBorderColor = ShieldColors.OpalIndigo
                     )
                 )
             }

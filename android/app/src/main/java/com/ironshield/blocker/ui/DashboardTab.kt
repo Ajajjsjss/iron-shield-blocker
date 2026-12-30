@@ -137,11 +137,11 @@ fun DashboardTab(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(13.dp))
                             .background(
                                 Brush.linearGradient(
-                                    listOf(ShieldColors.Crimson, Color(0xFFBE123C))
+                                    listOf(ShieldColors.OpalIndigo, Color(0xFF5B4BDB))
                                 )
                             ),
                         contentAlignment = Alignment.Center
@@ -157,12 +157,12 @@ fun DashboardTab(
                         Text(
                             text = "Iron Shield",
                             color = ShieldColors.TextPrimary,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.3).sp
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.4).sp
                         )
                         Text(
-                            text = "18+ & App Blocker",
+                            text = "Focus · Disziplin · 18+-Schutz",
                             color = ShieldColors.TextMuted,
                             fontSize = 11.5.sp
                         )
@@ -338,9 +338,9 @@ fun DashboardTab(
                 Text(
                     text = when {
                         state.isHardcoreTimedLockActive ->
-                            "Unabschaltbar für noch ${SystemGuardUtils.formatDurationHuman(state.hardcoreRemainingMs)}"
+                            "Hardcore-Sperre aktiv · ${SystemGuardUtils.formatDurationHuman(state.hardcoreRemainingMs)}"
                         active ->
-                            "Entsperren nur nach ${state.holdDurationSeconds / 60} Min. Dauerhalten"
+                            "Dauerhaft gesperrt · Schützt dich rund um die Uhr"
                         else ->
                             "Blockiert 18+-Seiten, Apps & Deinstallation"
                     },

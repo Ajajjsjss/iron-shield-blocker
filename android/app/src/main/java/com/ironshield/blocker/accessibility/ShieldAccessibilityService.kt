@@ -172,11 +172,11 @@ class ShieldAccessibilityService : AccessibilityService() {
     }
 
     private fun ensureCoreServicesRunning() {
-        val state = prefs.refreshState()
+        val state = prefs.state.value
         if (!state.isProtectionActive || state.isTemporarilyUnlocked) return
 
         val now = SystemClock.elapsedRealtime()
-        if (now - lastGuardianCheckElapsedMs < 1500L) return
+        if (now - lastGuardianCheckElapsedMs < 2500L) return
         lastGuardianCheckElapsedMs = now
 
         try {
@@ -195,18 +195,20 @@ class ShieldAccessibilityService : AccessibilityService() {
 
         // Kick out immediately if a blocked app is currently in foreground
         try {
-            val activePkg = rootInActiveWindow?.packageName?.toString()
-            if (activePkg != null && activePkg != packageName &&
-                activePkg in state.blockedPackages
-            ) {
-                val appLabel = resolveAppLabel(activePkg)
-                triggerBlock(
-                    title = "App dauerhaft blockiert",
-                    subtitle = "$appLabel ist in Iron Shield gesperrt.",
-                    detail = "Blockierte Apps können in Iron Shield nicht mehr entblockt oder freigegeben werden.",
-                    loggedItem = "App: $appLabel",
-                    pressBackFirst = false
-                )
+            if (state.blockedPackages.isNotEmpty()) {
+                val activePkg = rootInActiveWindow?.packageName?.toString()
+                if (activePkg != null && activePkg != packageName &&
+                    activePkg in state.blockedPackages
+                ) {
+                    val appLabel = resolveAppLabel(activePkg)
+                    triggerBlock(
+                        title = "App dauerhaft blockiert",
+                        subtitle = "$appLabel ist in Iron Shield gesperrt.",
+                        detail = "Blockierte Apps können in Iron Shield nicht mehr entblockt oder freigegeben werden.",
+                        loggedItem = "App: $appLabel",
+                        pressBackFirst = false
+                    )
+                }
             }
         } catch (_: Exception) {
         }
@@ -216,26 +218,22 @@ class ShieldAccessibilityService : AccessibilityService() {
         if (event == null) return
         val pkg = event.packageName?.toString() ?: return
 
-        // Never interfere with our own app
+        // Fast-path exit for our own app
         if (pkg == packageName) return
 
-        val state = prefs.refreshState()
+        // Lock-free in-memory state read (avoids SharedPreferences allocations per event!)
+        val state = prefs.state.value
         if (state.isTemporarilyUnlocked) return
 
-        val root = rootInActiveWindow
+        val isTamperPkg = state.isTamperProtectionEnabled && pkg in TAMPER_WATCH_PACKAGES
+        val isBlockedApp = state.isProtectionActive && pkg in state.blockedPackages
+        val isBrowserPkg = state.isProtectionActive && state.isBrowserFilterEnabled && pkg in BROWSER_PACKAGES
 
-        // 1. ALWAYS-ON Anti-Tamper & Uninstall Protection (active even when 18+ filter is off!)
-        if (state.isTamperProtectionEnabled && pkg in TAMPER_WATCH_PACKAGES && root != null) {
-            if (checkTamperAttempt(root, pkg, state.isHardcoreTimedLockActive)) {
-                return
-            }
-        }
+        // Zero-cost fast exit for normal apps (massive speed boost across the whole phone!)
+        if (!isTamperPkg && !isBlockedApp && !isBrowserPkg) return
 
-        // Remaining blockers require active protection
-        if (!state.isProtectionActive) return
-
-        // 2. Extra App Blocker (permanently locked – no unblock or temporary pass!)
-        if (pkg in state.blockedPackages) {
+        // 1. Extra App Blocker (instant block before even traversing accessibility tree!)
+        if (isBlockedApp) {
             val appLabel = resolveAppLabel(pkg)
             triggerBlock(
                 title = "App dauerhaft blockiert",
@@ -247,10 +245,17 @@ class ShieldAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (root == null) return
+        val root = rootInActiveWindow ?: return
 
-        // 3. Browser URL, Keyword & Incognito Blocker
-        if (state.isBrowserFilterEnabled && pkg in BROWSER_PACKAGES) {
+        // 2. ALWAYS-ON Anti-Tamper & Uninstall Protection
+        if (isTamperPkg) {
+            if (checkTamperAttempt(root, pkg, state.isHardcoreTimedLockActive)) {
+                return
+            }
+        }
+
+        // 3. Browser URL, Keyword & Incognito Blocker (lightly throttled for smooth scrolling)
+        if (isBrowserPkg) {
             inspectBrowserWindow(
                 root = root,
                 customDomains = state.customDomains,

@@ -10,65 +10,69 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object ShieldColors {
-    // Deep OLED obsidian palette
-    val Background = Color(0xFF06080D)
-    val Surface = Color(0xFF0E131D)
-    val SurfaceElevated = Color(0xFF151D2B)
-    val SurfaceHighest = Color(0xFF1C2638)
-    val Border = Color(0xFF1F2A3E)
-    val BorderStrong = Color(0xFF2D3C57)
+    // Opal Focus ultra-minimalist obsidian palette
+    val Background = Color(0xFF050507)
+    val Surface = Color(0xFF0D0E14)
+    val SurfaceElevated = Color(0xFF141620)
+    val SurfaceHighest = Color(0xFF1B1E2B)
+    val Border = Color(0x1CFFFFFF) // Crisp crystalline hairline border (~11% white)
+    val BorderStrong = Color(0x33FFFFFF) // ~20% white
 
-    // Tactical accents
-    val Crimson = Color(0xFFF43F5E)
-    val CrimsonSoft = Color(0xFF33111C)
+    // Opal gem & focus accents
+    val OpalIndigo = Color(0xFF8B7CFF)
+    val OpalIndigoSoft = Color(0xFF1A1633)
+    val OpalAurora = Color(0xFF38BDF8)
+
+    val Crimson = Color(0xFFFB7185)
+    val CrimsonSoft = Color(0xFF2B1119)
     val CrimsonDark = Color(0xFF881337)
 
-    val Emerald = Color(0xFF10B981)
-    val EmeraldSoft = Color(0xFF0A2921)
+    val Emerald = Color(0xFF34D399)
+    val EmeraldSoft = Color(0xFF0B241C)
     val EmeraldDark = Color(0xFF064E3B)
 
-    val Amber = Color(0xFFF59E0B)
-    val AmberSoft = Color(0xFF2D1E07)
+    val Amber = Color(0xFFFBBF24)
+    val AmberSoft = Color(0xFF291D08)
     val AmberDark = Color(0xFF78350F)
 
     val Sky = Color(0xFF38BDF8)
-    val SkySoft = Color(0xFF0C2233)
+    val SkySoft = Color(0xFF0C2030)
 
-    // Typography hierarchy
+    // Clean high-contrast typography hierarchy
     val TextPrimary = Color(0xFFF8FAFC)
-    val TextSecondary = Color(0xFFA3B1C6)
-    val TextMuted = Color(0xFF64748B)
+    val TextSecondary = Color(0xFFA6B0C3)
+    val TextMuted = Color(0xFF6B7280)
 }
 
 private val IronShieldTypography = Typography(
     headlineSmall = TextStyle(
-        fontSize = 23.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = (-0.4).sp,
+        fontSize = 24.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.5).sp,
         color = ShieldColors.TextPrimary
     ),
     titleMedium = TextStyle(
         fontSize = 15.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.1).sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.2).sp,
         color = ShieldColors.TextPrimary
     ),
     bodyMedium = TextStyle(
         fontSize = 13.5.sp,
         fontWeight = FontWeight.Normal,
-        lineHeight = 19.sp,
+        lineHeight = 20.sp,
         color = ShieldColors.TextSecondary
     ),
     labelMedium = TextStyle(
-        fontSize = 11.5.sp,
-        fontWeight = FontWeight.Bold,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.8.sp,
         color = ShieldColors.TextMuted
     )
 )
 
 private val IronShieldColorScheme = darkColorScheme(
-    primary = ShieldColors.Crimson,
+    primary = ShieldColors.OpalIndigo,
     onPrimary = Color.White,
     secondary = ShieldColors.Emerald,
     onSecondary = Color(0xFF03140E),
